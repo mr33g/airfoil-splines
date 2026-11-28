@@ -12,6 +12,7 @@ class FitSession:
         self.te_thickness = None
         self.is_cubic = False
         self.cubic_parameters = None
+        self.polish_result = None
 
     def fit(self, source, *, degree, counts, continuity, smoothing, preserve_knots=False):
         upper, lower = source.upper_data, source.lower_data
@@ -34,6 +35,7 @@ class FitSession:
         self.model = recovery.processor
         self.is_cubic = False
         self.cubic_parameters = None
+        self.polish_result = None
         if not recovery.fallback_used:
             return recovery.result.message
         return (
@@ -82,6 +84,68 @@ class FitSession:
         self.is_cubic = True
         self.cubic_parameters = parameters
         return "Cubic interpolation of original DAT points (core chord-length method, no smoothing)."
+
+    def polish_unavailable_reason(self):
+        """Explain compatibility without relying on imported BSP metadata."""
+        from importlib.util import find_spec
+        from airfoil_splines_core.bspline_helper import create_knot_vector
+
+        if find_spec("airfoil_splines_core.curvature_fit") is None:
+            return "Polish requires the curvature-preserving fitter in airfoil-splines-core."
+        if not self.model.is_fitted() or self.is_cubic:
+            return "Fit a B-spline before polishing."
+        curves = (self.model.upper_curve, self.model.lower_curve)
+        n = len(curves[0].c)
+        if any(c.k != 4 or len(c.c) != n for c in curves):
+            return "Polish requires degree 4 and equal pole counts on both sides."
+        if any(not np.array_equal(c.t, create_knot_vector(n, 4)) for c in curves):
+            return "Polish requires the uniform seed knots; reset the fit after knot insertion."
+        curvature = []
+        for c in curves:
+            if not np.all(np.isfinite(c.c)) or abs(c.c[1, 0]) > 1e-10 or np.any(np.diff(c.c[1:, 0]) <= 0):
+                return "Polish requires ordered poles and vertical leading-edge handles."
+            d1, d2 = c(0, nu=1), c(0, nu=2)
+            speed = np.linalg.norm(d1)
+            if speed <= 0:
+                return "Polish requires a regular G2 leading edge."
+            curvature.append((d1[0]*d2[1] - d1[1]*d2[0]) / speed**3)
+        if not np.all(np.isfinite(curvature)) or curvature[0] >= 0 or curvature[1] <= 0 or abs(curvature[0] + curvature[1]) > 1e-6 * max(abs(k) for k in curvature):
+            return "Polish requires G2 continuity at the leading edge."
+        return None
+
+    def polish(self, source):
+        """Use the displayed fit as reference; retain it on a rejected refinement."""
+        reason = self.polish_unavailable_reason()
+        if reason:
+            raise ValueError(reason)
+        from airfoil_splines_core.curvature_fit import refine_reference
+        from airfoil_splines_core import FitResult
+
+        upper, lower = (np.array(s, copy=True) for s in source.error_reference_data())
+        if self.te_thickness is not None:
+            upper, lower = apply_te_thickness_to_reference(upper, lower, self.te_thickness)
+        result = refine_reference((self.model.upper_curve, self.model.lower_curve), upper, lower)
+        self.polish_result = result
+        before = result.seed_metrics['max_source_vertical_ppm']
+        after = result.candidate_metrics['max_source_vertical_ppm']
+        if result.selected_curves is result.seed:
+            return (f"Polish: current fit retained ({before:.3f} ppm). "
+                    f"Candidate {after:.3f} ppm; {result.status}. Curvature still requires inspection.")
+        candidate = deepcopy(self.model)
+        for side, curve in zip(("upper", "lower"), result.selected_curves):
+            setattr(candidate, side + "_curve", deepcopy(curve))
+            setattr(candidate, side + "_control_points", curve.c.copy())
+            setattr(candidate, side + "_knot_vector", curve.t.copy())
+            setattr(candidate, "num_cp_" + side, len(curve.c))
+        candidate.enforce_g2 = True
+        candidate.enforce_g3 = False
+        candidate.last_fit_result = FitResult(True, 2, 2, "Curvature-preserving polish")
+        candidate.last_optimizer_info = result.diagnostics
+        candidate.last_error_message = None
+        candidate.last_insertion_info = None
+        self.model = candidate
+        return (f"Polish: maximum deviation {before:.3f} → {after:.3f} ppm. "
+                "G2 enforced; G3 is not constrained. Inspect curvature before accepting.")
 
     def insert(self, surface):
         candidate = deepcopy(self.model)

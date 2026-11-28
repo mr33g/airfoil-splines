@@ -143,3 +143,18 @@ Run `python -m unittest discover -s tests -v` from the app folder after installi
 ## License
 
 MIT License
+
+### Polish (experimental)
+
+The **Polish** button beside **Fit B-spline** and **Fit cubic** refines the current
+B-spline using the curvature-preserving fitter from the local core feature branch.
+It requires degree-four curves with equal pole counts, uniform seed knots, G2
+geometry, and original DAT reference points (including a matching DAT for BSP imports).
+Hover over a disabled button for its availability reason.
+
+Polish runs in the background and reports the before/candidate maximum errors.
+It retains the current fit if core does not accept the candidate; it does not
+search legacy settings or regenerate the seed. An applied result enforces G2,
+not G3, and still requires curvature inspection. The existing Reset fit action
+regenerates a legacy fit; it is not an undo history. The core curvature_fit
+module must be available in the desktop Python environment.

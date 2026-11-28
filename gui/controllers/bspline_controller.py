@@ -46,6 +46,17 @@ class BSplineController(QObject):
         source = self.processor.source
         return self._start("Interpolating cubic", lambda session: session.fit_cubic(source))
 
+    def polish(self):
+        if not self.processor.error_reference_available:
+            self.window.status_log.append("Polish requires original DAT reference points.")
+            return False
+        reason = self.session.polish_unavailable_reason()
+        if reason:
+            self.window.status_log.append(reason)
+            return False
+        source = self.processor.source
+        return self._start("Polishing B-spline", lambda session: session.polish(source))
+
     def fit_bspline(self):
         self._fit(preserve_counts=False, preserve_knots=False)
 

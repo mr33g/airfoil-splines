@@ -83,6 +83,7 @@ class MainController(QObject):
         airfoil.chord_length_input.editingFinished.connect(self.ui_state_controller.handle_chord_changed)
 
         self.window.optimizer_panel.fit_cubic_button.clicked.connect(self.bspline_controller.fit_cubic)
+        self.window.optimizer_panel.polish_button.clicked.connect(self.bspline_controller.polish)
 
         # Comb parameters
         comb = self.window.comb_panel

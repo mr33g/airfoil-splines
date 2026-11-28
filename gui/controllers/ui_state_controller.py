@@ -41,6 +41,13 @@ class UIStateController:
         opt.fit_bspline_button.setEnabled(available and loaded)
         cubic = controller.session.is_cubic
         opt.fit_cubic_button.setEnabled(available and self.processor.loaded_file_kind == ".dat")
+        polish_reason = controller.session.polish_unavailable_reason()
+        if not self.processor.error_reference_available:
+            polish_reason = "Polish requires original DAT reference points."
+        opt.polish_button.setEnabled(available and polish_reason is None)
+        opt.polish_button.setToolTip(polish_reason or
+            "Refine the current B-spline while preserving reference curvature. "
+            "Enforces G2, not G3. Keeps the current fit if refinement is not accepted.")
         for widget in (opt.bspline_degree_spin, opt.initial_cp_spin, opt.smoothness_penalty_slider,
                        opt.smoothness_penalty_spin, opt.g2_checkbox, opt.g3_checkbox):
             widget.setEnabled(available and not cubic)
