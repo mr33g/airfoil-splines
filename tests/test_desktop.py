@@ -240,3 +240,64 @@ class DesktopTests(unittest.TestCase):
         self.assertIs(self.fit.bspline_processor, model)
         self.assertTrue(self.window.file_panel.isEnabled())
         self.assertTrue(self.window.optimizer_panel.isEnabled())
+
+
+    def test_error_comb_controls_match_metrics_without_refitting(self):
+        from gui.widgets.airfoil_plot_widget import KEY_ERROR_COMB, KEY_ERROR_COMB_TIPS
+        self.fitted()
+        model = self.fit.bspline_processor
+        panel = self.window.error_comb_panel
+        panel.comb_scale_slider.setValue(1)
+        payload = self.controller.processor._last_plot_data
+        for side, data, segments in zip(("upper", "lower"),
+                (payload["upper_data"], payload["lower_data"]), payload["comb_error"]):
+            segments = np.asarray(segments)
+            self.assertEqual(len(segments), len(data))
+            residual = self.controller.processor.error_metrics[side]["signed_residuals"]
+            np.testing.assert_allclose(np.linalg.norm(segments[:, 1] - segments[:, 0], axis=1),
+                                       np.abs(residual), atol=1e-14)
+        self.assertFalse(hasattr(panel, "comb_density_slider"))
+        panel.comb_scale_slider.setValue(250)
+        self.assertIs(model, self.fit.bspline_processor)
+        self.assertFalse(self.fit.busy)
+        self.assertEqual(panel.comb_scale_label.text(), "250×")
+        plot = self.window.plot_widget
+        plot.plot_items[KEY_ERROR_COMB][0].setVisible(False)
+        self.assertFalse(plot.plot_items[KEY_ERROR_COMB_TIPS][0].isVisible())
+        panel.comb_scale_slider.setValue(251)
+        self.assertFalse(plot.plot_items[KEY_ERROR_COMB][0].isVisible())
+        self.assertFalse(plot.plot_items[KEY_ERROR_COMB_TIPS][0].isVisible())
+        self.controller.processor.error_reference_available = False
+        self.controller.processor.error_metrics = {}
+        self.fit._update_plot_with_bsplines()
+        self.assertNotIn(KEY_ERROR_COMB, plot.plot_items)
+        self.assertFalse(panel.comb_scale_slider.isEnabled())
+
+
+    def test_cubic_replaces_fit_and_is_dat_only(self):
+        opt = self.window.optimizer_panel
+        self.assertTrue(opt.fit_cubic_button.isEnabled())
+        self.fitted()
+        previous = self.fit.bspline_processor
+        opt.fit_cubic_button.click()
+        self.wait()
+        self.assertTrue(self.fit.session.is_cubic)
+        self.assertIsNot(self.fit.bspline_processor, previous)
+        self.assertEqual(self.fit.bspline_processor.fitted_degree, (3, 3))
+        self.assertFalse(opt.smoothness_penalty_spin.isEnabled())
+        self.assertFalse(opt.upper_insert_btn.isEnabled())
+        self.assertIn("Cubic", self.controller.processor._last_plot_data["curve_label"])
+        self.assertLess(self.controller.processor.error_metrics["lower"]["max_error"], 1e-12)
+        self.assertIsNotNone(self.controller.processor._last_plot_data["comb_error"])
+        opt.fit_bspline_button.click()
+        self.wait()
+        self.assertFalse(self.fit.session.is_cubic)
+        self.assertTrue(opt.smoothness_penalty_spin.isEnabled())
+        bsp = self.path / "profile.bsp"
+        export_bspline_to_bsp(self.fit.bspline_processor, "Test foil", bsp)
+        self.load(bsp)
+        self.assertTrue(self.controller.processor.error_reference_available)
+        self.assertFalse(opt.fit_cubic_button.isEnabled())
+        self.assertFalse(self.fit.fit_cubic())
+        self.load(self.dat)
+        self.assertTrue(opt.fit_cubic_button.isEnabled())

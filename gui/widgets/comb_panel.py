@@ -60,4 +60,25 @@ class CombPanelWidget(QGroupBox):
         density_row.addWidget(self.comb_density_label)
         layout.addLayout(density_row)
 
-        self.setLayout(layout) 
+        self.setLayout(layout)
+
+class ErrorCombPanelWidget(QGroupBox):
+    """Magnification of the error comb, with one tooth per source point."""
+
+    def __init__(self, parent=None):
+        super().__init__("Error Comb", parent)
+        self.comb_scale_slider = QSlider(Qt.Orientation.Horizontal)
+        self.comb_scale_slider.setRange(1, 1000)
+        self.comb_scale_slider.setValue(100)
+        self.comb_scale_slider.setFixedWidth(120)
+        self.comb_scale_label = QLabel("100×")
+        self.comb_scale_label.setFixedWidth(50)
+        row = QHBoxLayout(self)
+        row.addWidget(QLabel("Comb Scale:"))
+        row.addWidget(self.comb_scale_slider)
+        row.addWidget(self.comb_scale_label)
+        self.setToolTip(
+            "One tooth per original DAT point, drawn normal to the fitted curve. "
+            "Length is the magnified signed vertical deviation, not normal distance. "
+            "Click the Error Comb legend entry to show or hide it."
+        )

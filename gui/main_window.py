@@ -15,6 +15,8 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt
 
+from gui.widgets.comb_panel import ErrorCombPanelWidget
+
 from gui.widgets import (
     FileControlPanel,
     OptimizerSettingsWidget,
@@ -53,12 +55,14 @@ class MainWindow(QMainWindow):
         self.optimizer_panel = OptimizerSettingsWidget(self)
         self.airfoil_settings_panel = AirfoilSettingsWidget(self)
         self.comb_panel = CombPanelWidget(self)
+        self.error_comb_panel = ErrorCombPanelWidget(self)
         self.status_log = StatusLogWidget(self)
 
         control_layout.addWidget(self.file_panel)
         control_layout.addWidget(self.optimizer_panel)
         control_layout.addWidget(self.airfoil_settings_panel)
         control_layout.addWidget(self.comb_panel)
+        control_layout.addWidget(self.error_comb_panel)
         control_layout.addWidget(self.status_log, 1)
 
         main_layout.addLayout(control_layout, 1)

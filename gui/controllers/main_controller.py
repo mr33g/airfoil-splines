@@ -82,10 +82,14 @@ class MainController(QObject):
         airfoil.te_thickness_input.textChanged.connect(self.ui_state_controller.handle_thickness_input_changed)
         airfoil.chord_length_input.editingFinished.connect(self.ui_state_controller.handle_chord_changed)
 
+        self.window.optimizer_panel.fit_cubic_button.clicked.connect(self.bspline_controller.fit_cubic)
+
         # Comb parameters
         comb = self.window.comb_panel
         comb.comb_scale_slider.valueChanged.connect(self.ui_state_controller.handle_comb_params_changed)
         comb.comb_density_slider.valueChanged.connect(self.ui_state_controller.handle_comb_params_changed)
+        error_comb = self.window.error_comb_panel
+        error_comb.comb_scale_slider.valueChanged.connect(self.ui_state_controller.handle_comb_params_changed)
 
     def _update_plot_from_processor(self, plot_data: dict[str, Any]) -> None:
         """Receive plot data from the processor and forward to the widget."""

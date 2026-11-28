@@ -13,6 +13,8 @@ class UIStateController:
         comb = self.window.comb_panel
         comb.comb_scale_label.setText(f"{comb.comb_scale_slider.value() / 1000:.3f}")
         comb.comb_density_label.setText(str(comb.comb_density_slider.value()))
+        error_comb = self.window.error_comb_panel
+        error_comb.comb_scale_label.setText(f"{error_comb.comb_scale_slider.value()}×")
 
     def update_button_states(self):
         controller = self.window.bspline_controller
@@ -31,16 +33,25 @@ class UIStateController:
         except ValueError:
             valid = changed = False
         airfoil.toggle_thickening_button.setText("Remove" if applied else "Apply")
-        airfoil.toggle_thickening_button.setEnabled(available and fitted and (applied or (valid and changed)))
+        airfoil.toggle_thickening_button.setEnabled(available and fitted and not controller.session.is_cubic and (applied or (valid and changed)))
         fp.load_button.setEnabled(available)
         fp.export_dxf_button.setEnabled(available and fitted)
         fp.export_bsp_button.setEnabled(available and fitted and config.ENABLE_BSP_EXPORT)
         fp.export_dat_button.setEnabled(available and fitted and config.ENABLE_DAT_EXPORT)
         opt.fit_bspline_button.setEnabled(available and loaded)
-        opt.upper_insert_btn.setEnabled(available and fitted)
-        opt.lower_insert_btn.setEnabled(available and fitted)
+        cubic = controller.session.is_cubic
+        opt.fit_cubic_button.setEnabled(available and self.processor.loaded_file_kind == ".dat")
+        for widget in (opt.bspline_degree_spin, opt.initial_cp_spin, opt.smoothness_penalty_slider,
+                       opt.smoothness_penalty_spin, opt.g2_checkbox, opt.g3_checkbox):
+            widget.setEnabled(available and not cubic)
+        if not cubic:
+            opt.g3_checkbox.setEnabled(available and opt.g2_checkbox.isChecked())
+        opt.upper_insert_btn.setEnabled(available and fitted and not cubic)
+        opt.lower_insert_btn.setEnabled(available and fitted and not cubic)
         comb.comb_scale_slider.setEnabled(available and fitted)
         comb.comb_density_slider.setEnabled(available and fitted)
+        error_available = available and fitted and self.processor.error_reference_available
+        self.window.error_comb_panel.comb_scale_slider.setEnabled(error_available)
 
     def handle_comb_params_changed(self):
         self.update_comb_labels()

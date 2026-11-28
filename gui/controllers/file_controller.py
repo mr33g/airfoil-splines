@@ -186,6 +186,7 @@ class FileController:
         model.upper_original_data = source.upper_data.copy()
         model.lower_original_data = source.lower_data.copy()
         self.processor.source = source
+        self.processor.loaded_file_kind = ".bsp"
         self.processor.error_reference_available = has_reference
         self.processor.error_metrics = {}
         controller = self.window.bspline_controller

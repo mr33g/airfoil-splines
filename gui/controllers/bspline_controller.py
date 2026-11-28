@@ -40,6 +40,12 @@ class BSplineController(QObject):
         if self.bspline_processor.is_fitted():
             self._fit(preserve_counts=True, preserve_knots=False)
 
+    def fit_cubic(self):
+        if self.processor.loaded_file_kind != ".dat":
+            return False
+        source = self.processor.source
+        return self._start("Interpolating cubic", lambda session: session.fit_cubic(source))
+
     def fit_bspline(self):
         self._fit(preserve_counts=False, preserve_knots=False)
 
@@ -104,6 +110,8 @@ class BSplineController(QObject):
 
     def _sync_effective_fit_settings(self):
         """Show fallback settings without triggering another refit."""
+        if self.session.is_cubic:
+            return
         model = self.bspline_processor
         opt = self.window.optimizer_panel
         widgets = (opt.smoothness_penalty_slider, opt.smoothness_penalty_spin,
@@ -126,6 +134,7 @@ class BSplineController(QObject):
         self.window.optimizer_panel.setEnabled(enabled)
         self.window.airfoil_settings_panel.setEnabled(enabled)
         self.window.comb_panel.setEnabled(enabled)
+        self.window.error_comb_panel.setEnabled(enabled)
         if enabled:
             self.window.controller.ui_state_controller.update_button_states()
 
@@ -134,7 +143,7 @@ class BSplineController(QObject):
         opt = self.window.optimizer_panel
         opt.upper_cp_label.setText(f"Upper CPs: {model.num_cp_upper}")
         opt.lower_cp_label.setText(f"Lower CPs: {model.num_cp_lower}")
-        opt.fit_bspline_button.setText("Reset fit" if model.is_fitted() else "Fit B-spline")
+        opt.fit_bspline_button.setText("Fit B-spline" if self.session.is_cubic else "Reset fit" if model.is_fitted() else "Fit B-spline")
 
     def _update_final_error_metrics(self):
         if not self.processor.error_reference_available:
@@ -151,4 +160,7 @@ class BSplineController(QObject):
         comb_data = self.bspline_processor.calculate_curvature_comb_data(
             num_points_per_segment=comb.comb_density_slider.value(),
             scale_factor=comb.comb_scale_slider.value() / 1000.0)
-        self.processor.emit_plot_update(bspline_processor=self.bspline_processor, comb_bspline=comb_data)
+        error_comb = self.window.error_comb_panel
+        self.processor.emit_plot_update(
+            bspline_processor=self.bspline_processor, comb_bspline=comb_data,
+            error_comb_scale=error_comb.comb_scale_slider.value())

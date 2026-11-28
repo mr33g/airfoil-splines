@@ -3,7 +3,7 @@ from PySide6.QtCore import QObject, Signal
 from airfoil_splines_core import AirfoilProcessor
 from airfoil_splines_core.bspline_helper import apply_te_thickness_to_reference
 from gui import config
-from gui.plot_data import calculate_control_point_fourth_difference_data
+from gui.plot_data import calculate_control_point_fourth_difference_data, calculate_error_comb_data
 
 
 class AirfoilModel(QObject):
@@ -14,6 +14,7 @@ class AirfoilModel(QObject):
         super().__init__(parent)
         self.source = AirfoilProcessor(logger_func=self.log_message.emit)
         self.error_reference_available = False
+        self.loaded_file_kind = None
         self.error_metrics = {}
         self.display_te_thickness = None
 
@@ -22,6 +23,8 @@ class AirfoilModel(QObject):
         if not candidate.load_airfoil_data_and_initialize_model(path):
             return False
         self.source = candidate
+        from pathlib import Path
+        self.loaded_file_kind = Path(path).suffix.lower()
         self.error_reference_available = True
         self.error_metrics = {}
         return True
@@ -62,6 +65,7 @@ class AirfoilModel(QObject):
         *,
         bspline_processor=None,
         comb_bspline=None,
+        error_comb_scale=100,
     ) -> dict:
         """Build a complete plot payload from current core state and optional B-spline state."""
         display_upper = self.upper_display_reference_data
@@ -92,6 +96,7 @@ class AirfoilModel(QObject):
                 'bspline_upper_control_points': bspline_processor.upper_control_points,
                 'bspline_lower_control_points': bspline_processor.lower_control_points,
                 'comb_bspline': comb_bspline,
+                'curve_label': 'Cubic interpolant' if getattr(bspline_processor, 'is_cubic_diagnostic', False) else 'B-spline',
                 'bspline_is_blunt': not bspline_processor.is_sharp_te,
                 'bspline_num_cp_upper': bspline_processor.num_cp_upper,
                 'bspline_num_cp_lower': bspline_processor.num_cp_lower,
@@ -106,6 +111,11 @@ class AirfoilModel(QObject):
         )
 
         if self.error_reference_available and bool(self.error_metrics):
+            plot_data["comb_error"] = tuple(
+                calculate_error_comb_data(curve, data, self.error_metrics[side]["signed_residuals"],
+                                          scale=error_comb_scale, parameters=self.error_metrics[side].get("parameters"))
+                for side, data, curve in (("upper", display_upper, bspline_processor.upper_curve),
+                                          ("lower", display_lower, bspline_processor.lower_curve)))
             plot_data['bspline_upper_max_error'] = self.error_metrics["upper"]["max_error"]
             plot_data['bspline_upper_max_error_idx'] = self.error_metrics["upper"]["max_error_idx"]
             plot_data['bspline_lower_max_error'] = self.error_metrics["lower"]["max_error"]
@@ -118,11 +128,13 @@ class AirfoilModel(QObject):
         *,
         bspline_processor=None,
         comb_bspline=None,
+        error_comb_scale=100,
     ) -> None:
         """Emit a plot update request from a centrally generated payload."""
         plot_data = self.build_plot_payload(
             bspline_processor=bspline_processor,
             comb_bspline=comb_bspline,
+            error_comb_scale=error_comb_scale,
         )
         self._last_plot_data = plot_data.copy()
         self.plot_update_requested.emit(plot_data)

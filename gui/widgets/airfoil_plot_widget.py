@@ -21,6 +21,8 @@ KEY_BSPLINE_CURVES = "B-spline Curves"
 KEY_BSPLINE_CONTROL_POINTS = "B-spline Control Points"
 KEY_BSPLINE_KNOT_MARKERS = "B-spline Knot Markers"
 KEY_BSPLINE_COMB = "B-spline Curvature Comb"
+KEY_ERROR_COMB = "B-spline Error Comb"
+KEY_ERROR_COMB_TIPS = "B-spline Error Comb Tips"
 KEY_BSPLINE_COMB_TIPS = "B-spline Comb Tips Polyline"
 KEY_BSPLINE_CP_D4 = "B-spline CP 4th Differences"
 KEY_TE_TANGENT_UPPER = "TE Tangent (Upper)"
@@ -71,12 +73,15 @@ class AirfoilPlotWidget(pg.PlotWidget):
         bspline_upper_max_error_idx=None,
         bspline_lower_max_error_idx=None,
         comb_bspline=None,
+        comb_error=None,
+        curve_label="B-spline",
         bspline_is_blunt=False,
         bspline_num_cp_upper=None,
         bspline_num_cp_lower=None,
         bspline_fourth_difference_data=None,
     ):
         """Render current airfoil and optional B-spline layers."""
+        self._curve_label = curve_label
         palette = self._build_palette()
         self._capture_visibility_state()
         self._reset_plot_canvas()
@@ -91,6 +96,7 @@ class AirfoilPlotWidget(pg.PlotWidget):
             palette,
         )
         self._plot_curvature_comb(comb_bspline, palette)
+        self._plot_error_comb(comb_error)
         self._plot_control_point_fourth_differences(bspline_fourth_difference_data, palette)
         self._plot_te_tangent_vectors(
             upper_data,
@@ -188,13 +194,13 @@ class AirfoilPlotWidget(pg.PlotWidget):
             control_pen = palette["control_blunt_line"]
             control_brush = palette["control_blunt_brush"]
             control_symbol_pen = palette["control_blunt_pen"]
-            curve_name_prefix = "Thickened B-spline"
+            curve_name_prefix = "Cubic interpolant" if self._curve_label == "Cubic interpolant" else "Thickened B-spline"
         else:
             curve_pens = [palette["curve_sharp_a"], palette["curve_sharp_b"]]
             control_pen = palette["control_sharp_line"]
             control_brush = palette["control_sharp_brush"]
             control_symbol_pen = palette["control_sharp_pen"]
-            curve_name_prefix = "B-spline"
+            curve_name_prefix = self._curve_label
 
         for curve, surface_name in ((bspline_upper_curve, "Upper"), (bspline_lower_curve, "Lower")):
             if curve is None:
@@ -319,6 +325,27 @@ class AirfoilPlotWidget(pg.PlotWidget):
             lambda: tips_item.setVisible(main_item.isVisible())
         )
         tips_item.setVisible(main_item.isVisible())
+
+    def _plot_error_comb(self, comb_error):
+        if comb_error is None or not any(comb_error):
+            return
+        hairs = [np.asarray(surface) for surface in comb_error if len(surface)]
+        segments = np.concatenate(hairs).reshape(-1, 2)
+        main = self.plot(segments[:, 0], segments[:, 1], connect="pairs",
+                         pen=pg.mkPen((0, 210, 190), width=1.2), name=KEY_ERROR_COMB)
+        self._register_item(KEY_ERROR_COMB, main, is_group=True)
+        tips = []
+        for surface in hairs:
+            line = surface[:, 1, :]
+            if len(line) > 1:
+                tips.extend(np.stack((line[:-1], line[1:]), axis=1).reshape(-1, 2))
+        if tips:
+            tips = np.asarray(tips)
+            outline = self.plot(tips[:, 0], tips[:, 1], connect="pairs",
+                                pen=pg.mkPen((0, 210, 190), width=1.5, style=Qt.PenStyle.DotLine))
+            self._register_item(KEY_ERROR_COMB_TIPS, outline, is_group=True)
+            main.visibleChanged.connect(lambda: outline.setVisible(main.isVisible()))
+            outline.setVisible(main.isVisible())
 
     def _plot_control_point_fourth_differences(self, fourth_difference_data, palette: dict[str, object]) -> None:
         if not fourth_difference_data:

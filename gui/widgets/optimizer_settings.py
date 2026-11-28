@@ -104,6 +104,8 @@ class OptimizerSettingsWidget(QGroupBox):
 
         # Action buttons - make them more prominent
         self.fit_bspline_button = QPushButton("Fit B-spline")
+        self.fit_cubic_button = QPushButton("Fit cubic")
+        self.fit_cubic_button.setToolTip("Interpolate the original DAT points with the core cubic method; no smoothing. Replaces the current fit.")
         #self.fit_bspline_button.setMinimumHeight(25)  # Make button taller
         self.fit_bspline_button.setStyleSheet("font-weight: bold;")
 
@@ -156,6 +158,7 @@ class OptimizerSettingsWidget(QGroupBox):
         # Action buttons row
         action_row = QHBoxLayout()
         action_row.addWidget(self.fit_bspline_button, 1)  # Give buttons equal space
+        action_row.addWidget(self.fit_cubic_button, 1)
         layout.addLayout(action_row)
 
         self.setLayout(layout)
