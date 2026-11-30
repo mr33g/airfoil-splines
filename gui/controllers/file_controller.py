@@ -22,13 +22,12 @@ from utils.dxf_exporter import (
 )
 from airfoil_splines_core import (
     AirfoilProcessor,
-    BSplineProcessor,
     convert_to_fixed_x,
     export_bspline_to_bsp,
     load_bspline_from_bsp,
 )
 from airfoil_splines_core.data_loader import export_airfoil_to_selig_format
-from gui.fit_session import FitSession
+from gui.fit_session import FitSession, SplineModel
 from gui.widgets.spline_export_dialog import SplineExportDialog
 
 
@@ -145,9 +144,12 @@ class FileController:
                 )
                 
                 self.window.file_panel.file_path_label.setText(os.path.basename(file_path))
-                # Reset UI state for new airfoil
+                # Reset UI state and automatically fit the loaded .dat airfoil
                 if self.ui_state_controller:
                     self.ui_state_controller.reset_ui_for_new_airfoil()
+                bspline_controller = getattr(self.window, "bspline_controller", None)
+                if bspline_controller is not None:
+                    bspline_controller.fit_bspline()
             else:
                 self.processor.log_message.emit(
                     f"Failed to load '{os.path.basename(file_path)}'. Check file format and content."
@@ -160,19 +162,11 @@ class FileController:
     def _load_bsp_file(self, file_path: str) -> bool:
         """Adopt a validated model atomically, with an optional measured DAT reference."""
         data = load_bspline_from_bsp(file_path)
-        session = FitSession((data.upper_degree, data.lower_degree))
+        session = FitSession()
+        upper_curve = interpolate.BSpline(data.upper_knots, data.upper_control_points, data.upper_degree)
+        lower_curve = interpolate.BSpline(data.lower_knots, data.lower_control_points, data.lower_degree)
+        session.model = SplineModel.from_curves(upper_curve, lower_curve)
         model = session.model
-        for side in ("upper", "lower"):
-            cp = getattr(data, side + "_control_points")
-            knots = getattr(data, side + "_knots")
-            degree = getattr(data, side + "_degree")
-            setattr(model, side + "_control_points", cp.copy())
-            setattr(model, side + "_knot_vector", knots.copy())
-            setattr(model, side + "_curve", interpolate.BSpline(knots, cp, degree))
-            setattr(model, "num_cp_" + side, len(cp))
-        model.fitted_degree = (data.upper_degree, data.lower_degree)
-        model.is_sharp_te = bool(np.linalg.norm(data.upper_control_points[-1] - data.lower_control_points[-1]) <= 1e-8)
-        model.fitted = True
         source = AirfoilProcessor(logger_func=self.processor.log_message.emit)
         reference_path = self._find_matching_dat_for_bsp(file_path)
         has_reference = False
@@ -183,8 +177,6 @@ class FileController:
             source.upper_display_reference_data = source.upper_data.copy()
             source.lower_display_reference_data = source.lower_data.copy()
             source.airfoil_name = data.airfoil_name
-        model.upper_original_data = source.upper_data.copy()
-        model.lower_original_data = source.lower_data.copy()
         self.processor.source = source
         self.processor.loaded_file_kind = ".bsp"
         self.processor.error_reference_available = has_reference
@@ -192,22 +184,8 @@ class FileController:
         controller = self.window.bspline_controller
         controller.session = session
         controller._sync_model()
-        # Imported degrees/counts belong to the file, not the last-used controls.
-        opt = self.window.optimizer_panel
-        for widget in (opt.bspline_degree_spin, opt.initial_cp_spin, opt.g2_checkbox, opt.g3_checkbox):
-            widget.blockSignals(True)
-        opt.bspline_degree_spin.setValue(max(data.upper_degree, data.lower_degree))
-        opt._sync_initial_cp_min()
-        opt.initial_cp_spin.setValue(max(model.num_cp_upper, model.num_cp_lower))
-        # BSP has no continuity metadata. Do not claim it was fitted with G2/G3.
-        opt.g2_checkbox.setChecked(False)
-        opt.g3_checkbox.setChecked(False)
-        opt._update_g3_checkbox_state()
-        for widget in (opt.bspline_degree_spin, opt.initial_cp_spin, opt.g2_checkbox, opt.g3_checkbox):
-            widget.blockSignals(False)
         if self.ui_state_controller:
             self.ui_state_controller._calculate_initial_thickness()
-        controller._update_fit_button_text()
         controller._update_final_error_metrics()
         controller._update_plot_with_bsplines()
         return True

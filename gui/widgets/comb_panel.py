@@ -79,6 +79,6 @@ class ErrorCombPanelWidget(QGroupBox):
         row.addWidget(self.comb_scale_label)
         self.setToolTip(
             "One tooth per original DAT point, drawn normal to the fitted curve. "
-            "Length is the magnified signed vertical deviation, not normal distance. "
+            "Length is the magnified signed normal (perpendicular) deviation. "
             "Click the Error Comb legend entry to show or hide it."
         )

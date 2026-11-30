@@ -1,9 +1,9 @@
 """Qt signals and plot data around a headless airfoil-splines-core source model."""
+from pathlib import Path
 from PySide6.QtCore import QObject, Signal
 from airfoil_splines_core import AirfoilProcessor
 from airfoil_splines_core.bspline_helper import apply_te_thickness_to_reference
-from gui import config
-from gui.plot_data import calculate_control_point_fourth_difference_data, calculate_error_comb_data
+from gui.plot_data import calculate_error_comb_data
 
 
 class AirfoilModel(QObject):
@@ -23,7 +23,6 @@ class AirfoilModel(QObject):
         if not candidate.load_airfoil_data_and_initialize_model(path):
             return False
         self.source = candidate
-        from pathlib import Path
         self.loaded_file_kind = Path(path).suffix.lower()
         self.error_reference_available = True
         self.error_metrics = {}
@@ -47,14 +46,6 @@ class AirfoilModel(QObject):
     @property
     def lower_display_reference_data(self):
         return self.source.lower_display_reference_data
-
-    @property
-    def upper_te_tangent_vector(self):
-        return self.source.upper_te_tangent_vector
-
-    @property
-    def lower_te_tangent_vector(self):
-        return self.source.lower_te_tangent_vector
 
     @property
     def airfoil_name(self):
@@ -81,8 +72,6 @@ class AirfoilModel(QObject):
         plot_data = {
             'upper_data': display_upper,
             'lower_data': display_lower,
-            'upper_te_tangent_vector': self.upper_te_tangent_vector,
-            'lower_te_tangent_vector': self.lower_te_tangent_vector,
             'geometry_metrics': None,
         }
 
@@ -96,17 +85,10 @@ class AirfoilModel(QObject):
                 'bspline_upper_control_points': bspline_processor.upper_control_points,
                 'bspline_lower_control_points': bspline_processor.lower_control_points,
                 'comb_bspline': comb_bspline,
-                'curve_label': 'Cubic interpolant' if getattr(bspline_processor, 'is_cubic_diagnostic', False) else 'B-spline',
+                'curve_label': 'B-spline',
                 'bspline_is_blunt': not bspline_processor.is_sharp_te,
                 'bspline_num_cp_upper': bspline_processor.num_cp_upper,
                 'bspline_num_cp_lower': bspline_processor.num_cp_lower,
-                'bspline_fourth_difference_data': (
-                    calculate_control_point_fourth_difference_data(
-                        bspline_processor.upper_control_points, bspline_processor.lower_control_points,
-                        max_plot_length=config.CP_FOURTH_DIFF_MAX_PLOT_LENGTH)
-                    if bool(getattr(config, "SHOW_CP_FOURTH_DIFFERENCES", False))
-                    else None
-                ),
             }
         )
 
@@ -138,4 +120,3 @@ class AirfoilModel(QObject):
         )
         self._last_plot_data = plot_data.copy()
         self.plot_update_requested.emit(plot_data)
-

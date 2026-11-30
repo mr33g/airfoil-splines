@@ -24,9 +24,6 @@ KEY_BSPLINE_COMB = "B-spline Curvature Comb"
 KEY_ERROR_COMB = "B-spline Error Comb"
 KEY_ERROR_COMB_TIPS = "B-spline Error Comb Tips"
 KEY_BSPLINE_COMB_TIPS = "B-spline Comb Tips Polyline"
-KEY_BSPLINE_CP_D4 = "B-spline CP 4th Differences"
-KEY_TE_TANGENT_UPPER = "TE Tangent (Upper)"
-KEY_TE_TANGENT_LOWER = "TE Tangent (Lower)"
 KEY_BSPLINE_ERROR_TEXT = "B-spline Error Text"
 KEY_BSPLINE_MAX_ERROR_MARKERS = "B-spline Max. Error Markers"
 KEY_GEOMETRY_METRICS_TEXT = "Geometry Metrics Text"
@@ -60,8 +57,6 @@ class AirfoilPlotWidget(pg.PlotWidget):
         self,
         upper_data,
         lower_data,
-        upper_te_tangent_vector=None,
-        lower_te_tangent_vector=None,
         chord_length_mm=None,
         geometry_metrics=None,
         bspline_upper_curve=None,
@@ -78,7 +73,6 @@ class AirfoilPlotWidget(pg.PlotWidget):
         bspline_is_blunt=False,
         bspline_num_cp_upper=None,
         bspline_num_cp_lower=None,
-        bspline_fourth_difference_data=None,
     ):
         """Render current airfoil and optional B-spline layers."""
         self._curve_label = curve_label
@@ -97,14 +91,6 @@ class AirfoilPlotWidget(pg.PlotWidget):
         )
         self._plot_curvature_comb(comb_bspline, palette)
         self._plot_error_comb(comb_error)
-        self._plot_control_point_fourth_differences(bspline_fourth_difference_data, palette)
-        self._plot_te_tangent_vectors(
-            upper_data,
-            lower_data,
-            upper_te_tangent_vector,
-            lower_te_tangent_vector,
-            palette,
-        )
         self._plot_error_annotations(
             upper_data,
             lower_data,
@@ -125,8 +111,6 @@ class AirfoilPlotWidget(pg.PlotWidget):
     def _build_palette(self) -> dict[str, object]:
         return {
             "original_data": (100, 149, 237, 220),
-            "te_tangent_upper": pg.mkPen((220, 20, 60), width=2, style=Qt.PenStyle.SolidLine),
-            "te_tangent_lower": pg.mkPen((138, 43, 226), width=2, style=Qt.PenStyle.SolidLine),
             "comb": pg.mkPen((150, 150, 150), width=1.5),
             "comb_outline": pg.mkPen((255, 215, 0), width=2, style=Qt.PenStyle.DotLine),
             "curve_sharp_a": pg.mkPen((255, 0, 127), width=2.5),
@@ -346,92 +330,6 @@ class AirfoilPlotWidget(pg.PlotWidget):
             self._register_item(KEY_ERROR_COMB_TIPS, outline, is_group=True)
             main.visibleChanged.connect(lambda: outline.setVisible(main.isVisible()))
             outline.setVisible(main.isVisible())
-
-    def _plot_control_point_fourth_differences(self, fourth_difference_data, palette: dict[str, object]) -> None:
-        if not fourth_difference_data:
-            return
-        surfaces = fourth_difference_data.get("surfaces", {})
-        if not surfaces:
-            return
-
-        self.plot_items[KEY_BSPLINE_CP_D4] = []
-        linked_items = []
-
-        for surface_name in ("upper", "lower"):
-            surface_data = surfaces.get(surface_name)
-            if not surface_data:
-                continue
-            segments = np.asarray(surface_data.get("segments", []), dtype=float)
-            anchors = np.asarray(surface_data.get("anchors", []), dtype=float)
-            if segments.size == 0 or anchors.size == 0:
-                continue
-
-            pen = palette["cp_d4_upper"] if surface_name == "upper" else palette["cp_d4_lower"]
-            brush = palette["cp_d4_upper_brush"] if surface_name == "upper" else palette["cp_d4_lower_brush"]
-            label = KEY_BSPLINE_CP_D4 if surface_name == "upper" else None
-
-            segment_item = self.plot(
-                segments[:, 0],
-                segments[:, 1],
-                pen=pen,
-                connect="pairs",
-                name=label,
-            )
-            anchor_item = self.plot(
-                anchors[:, 0],
-                anchors[:, 1],
-                pen=None,
-                symbol="t",
-                symbolSize=9,
-                symbolBrush=brush,
-                symbolPen=pen,
-            )
-            self._register_item(KEY_BSPLINE_CP_D4, segment_item, is_group=True)
-            self._register_item(KEY_BSPLINE_CP_D4, anchor_item, is_group=True)
-            linked_items.append((segment_item, anchor_item))
-
-        for segment_item, anchor_item in linked_items:
-            segment_item.visibleChanged.connect(
-                lambda item=segment_item, marker=anchor_item: marker.setVisible(item.isVisible())
-            )
-            anchor_item.setVisible(segment_item.isVisible())
-
-    def _plot_te_tangent_vectors(
-        self,
-        upper_data,
-        lower_data,
-        upper_te_tangent_vector,
-        lower_te_tangent_vector,
-        palette: dict[str, object],
-    ) -> None:
-        if upper_te_tangent_vector is None or lower_te_tangent_vector is None:
-            return
-        if len(upper_data) == 0 or len(lower_data) == 0:
-            return
-
-        tangent_length = 0.05
-        upper_te_point = upper_data[-1]
-        lower_te_point = lower_data[-1]
-
-        tangent_start_upper = upper_te_point - upper_te_tangent_vector * tangent_length
-        tangent_end_upper = upper_te_point + upper_te_tangent_vector * tangent_length
-        upper_item = self.plot(
-            [tangent_start_upper[0], tangent_end_upper[0]],
-            [tangent_start_upper[1], tangent_end_upper[1]],
-            pen=palette["te_tangent_upper"],
-            name=KEY_TE_TANGENT_UPPER,
-        )
-        self._register_item(KEY_TE_TANGENT_UPPER, upper_item)
-
-        tangent_start_lower = lower_te_point - lower_te_tangent_vector * tangent_length
-        tangent_end_lower = lower_te_point + lower_te_tangent_vector * tangent_length
-        lower_item = self.plot(
-            [tangent_start_lower[0], tangent_end_lower[0]],
-            [tangent_start_lower[1], tangent_end_lower[1]],
-            pen=palette["te_tangent_lower"],
-            name=KEY_TE_TANGENT_LOWER,
-        )
-        self._register_item(KEY_TE_TANGENT_LOWER, lower_item)
 
     def _plot_error_annotations(
         self,

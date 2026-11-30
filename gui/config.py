@@ -3,15 +3,9 @@ import json
 import os
 import sys
 from pathlib import Path
+from airfoil_splines_core import config as core_config
 
 DEBUG_WORKER_LOGGING: bool = True
-DEFAULT_BSPLINE_DEGREE: int = 4  # Degree of B-spline curves (3-7 recommended for airfoils)
-DEFAULT_BSPLINE_CP: int = 8   # Initial number of control points per surface (must be >= degree + 1)
-DEFAULT_SMOOTHNESS_PENALTY: float = 0.0007  # Weight for control point smoothing penalty (higher = smoother, lower = more accurate)
-MIN_SMOOTHNESS_PENALTY: float = 0.0
-MAX_SMOOTHNESS_PENALTY: float = 0.01
-SMOOTHNESS_PENALTY_STEP: float = 0.0001
-SMOOTHNESS_UI_SCALE: int = 10000
 DEFAULT_CHORD_LENGTH_MM: float = 200.0
 DEFAULT_TE_THICKNESS_MM: float = 0.0
 ENABLE_BSP_EXPORT: bool = True
@@ -19,12 +13,31 @@ ENABLE_DAT_EXPORT: bool = True
 ENABLE_DXF_BEZIER_EXPORT: bool = False
 PLOT_POINTS_PER_SURFACE: int = 500
 PLOT_CURVATURE_WEIGHT: float = 0.85  # 0 = uniform, 1 = fully curvature-driven
-SHOW_CP_FOURTH_DIFFERENCES: bool = True
-CP_FOURTH_DIFF_MAX_PLOT_LENGTH: float = 0.040  # chord fraction for largest displayed D4 vector
 COMB_DENSITY_MIN: int = 100
 COMB_DENSITY_MAX: int = 1000
 COMB_DENSITY_DEFAULT: int = 200
-COMB_SCALE_DEFAULT: float = 0.020  # Reduced from 0.050 for better initial viewport fit
+COMB_SCALE_DEFAULT: float = 0.020
+
+# Auto-fitter overrides (defaults inherited from airfoil_splines_core.config)
+AUTO_FIT_DEGREE: int = core_config.AUTO_FIT_DEGREE
+AUTO_FIT_CONTINUITY: int = core_config.AUTO_FIT_CONTINUITY
+AUTO_FIT_TARGET_MAX_PPM: float = core_config.AUTO_FIT_TARGET_MAX_PPM
+AUTO_FIT_TARGET_RMS_PPM: float = core_config.AUTO_FIT_TARGET_RMS_PPM
+AUTO_FIT_MAX_POLES: int = core_config.AUTO_FIT_MAX_POLES
+AUTO_FIT_ALLOW_ASYMMETRIC: bool = core_config.AUTO_FIT_ALLOW_ASYMMETRIC
+AUTO_FIT_NOISE_MAX_MULTIPLIER: float = core_config.AUTO_FIT_NOISE_MAX_MULTIPLIER
+AUTO_FIT_NOISE_RMS_MULTIPLIER: float = core_config.AUTO_FIT_NOISE_RMS_MULTIPLIER
+AUTO_FIT_MIN_RELATIVE_IMPROVEMENT: float = core_config.AUTO_FIT_MIN_RELATIVE_IMPROVEMENT
+AUTO_FIT_AFT_TURN_PROMINENCE: float = core_config.AUTO_FIT_AFT_TURN_PROMINENCE
+AUTO_FIT_MAX_TV_JUMP_RATIO: float = core_config.AUTO_FIT_MAX_TV_JUMP_RATIO
+AUTO_FIT_MAX_TV_JUMP_WITH_TURNS_RATIO: float = core_config.AUTO_FIT_MAX_TV_JUMP_WITH_TURNS_RATIO
+AUTO_FIT_MAX_EXTRA_TURNS_TV_RATIO: float = core_config.AUTO_FIT_MAX_EXTRA_TURNS_TV_RATIO
+AUTO_FIT_GUARD_MIN_RMS_DROP: float = core_config.AUTO_FIT_GUARD_MIN_RMS_DROP
+AUTO_FIT_MAX_TE_CURVATURE_JUMP: float = core_config.AUTO_FIT_MAX_TE_CURVATURE_JUMP
+AUTO_FIT_FWD_X_MIN: float = core_config.AUTO_FIT_FWD_X_MIN
+AUTO_FIT_FWD_X_MAX: float = core_config.AUTO_FIT_FWD_X_MAX
+AUTO_FIT_MAX_FWD_ASINH_EXCESS_TV: float = core_config.AUTO_FIT_MAX_FWD_ASINH_EXCESS_TV
+AUTO_FIT_FWD_ASINH_MIN_JUMP: float = core_config.AUTO_FIT_FWD_ASINH_MIN_JUMP
 
 USER_CONFIG_FILENAME = "airfoil_splines.config.json"
 LOADED_USER_CONFIG_PATH: str | None = None
@@ -49,22 +62,18 @@ def _candidate_user_config_paths() -> list[Path]:
 def _coerce_override_value(default_value: object, override_value: object) -> object | None:
     if isinstance(default_value, str):
         return override_value if isinstance(override_value, str) else None
-
     if isinstance(default_value, bool):
         return override_value if isinstance(override_value, bool) else None
-
     if isinstance(default_value, int):
         if isinstance(override_value, bool):
             return None
         return override_value if isinstance(override_value, int) else None
-
     if isinstance(default_value, float):
         if isinstance(override_value, bool):
             return None
         if isinstance(override_value, (int, float)):
             return float(override_value)
         return None
-
     return None
 
 
