@@ -12,6 +12,7 @@ class BSplineController(QObject):
         self.window = window
         self.session = FitSession()
         self._current_worker = None
+        self._pending_chord_mm = None
         self._sync_model()
 
     @property
@@ -38,21 +39,30 @@ class BSplineController(QObject):
         source = self.processor.source
         return self._start("Fitting B-spline", lambda session: session.fit(source))
 
-    def apply_te_thickening(self, te_thickness_percent):
+    def apply_te_thickening(self, te_thickness_percent, pending_chord_mm=None):
         source = self.processor.source
-        return self._start("Applying TE thickness", lambda session: session.thicken(source, te_thickness_percent / 100.0))
+        return self._start(
+            "Applying TE thickness",
+            lambda session: session.thicken(source, te_thickness_percent / 100.0),
+            pending_chord_mm=pending_chord_mm,
+        )
 
-    def remove_te_thickening(self):
+    def remove_te_thickening(self, pending_chord_mm=None):
         source = self.processor.source
-        return self._start("Removing TE thickness", lambda session: session.thicken(source, None))
+        return self._start(
+            "Removing TE thickness",
+            lambda session: session.thicken(source, None),
+            pending_chord_mm=pending_chord_mm,
+        )
 
-    def _start(self, label, operation):
+    def _start(self, label, operation, pending_chord_mm=None):
         if self.busy:
             self.window.status_log.append("A fitting operation is already running.")
             return False
         if self.processor.upper_data is None:
             self.window.status_log.append("Load airfoil data first.")
             return False
+        self._pending_chord_mm = pending_chord_mm
         self._current_worker = BSplineWorker(deepcopy(self.session), operation, self)
         self._current_worker.finished.connect(self._on_finished)
         self.window.status_log.start_spinner(label)
@@ -62,17 +72,22 @@ class BSplineController(QObject):
 
     def _on_finished(self):
         worker = self._current_worker
+        pending_chord = self._pending_chord_mm
         self._current_worker = None
+        self._pending_chord_mm = None
         self.window.status_log.stop_spinner()
         self.window.status_log.append(worker.message)
         try:
             if worker.success:
                 self.session = worker.session
                 self._sync_model()
+                ui_ctrl = self.window.controller.ui_state_controller
+                if pending_chord is not None:
+                    ui_ctrl.on_parameters_applied(pending_chord)
+                elif self.session.te_thickness is None:
+                    ui_ctrl.sync_inputs_to_applied()
                 self._update_final_error_metrics()
                 self._update_plot_with_bsplines()
-                if self.session.te_thickness is None:
-                    self.window.controller.ui_state_controller._calculate_initial_thickness()
         finally:
             worker.deleteLater()
             self._set_buttons_enabled(True)

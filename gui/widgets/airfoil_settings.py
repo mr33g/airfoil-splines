@@ -28,9 +28,12 @@ class AirfoilSettingsWidget(QGroupBox):
         self.te_thickness_input = QLineEdit(str(config.DEFAULT_TE_THICKNESS_MM))
         self.te_thickness_input.setFixedWidth(80)
 
-        # Action button
-        self.toggle_thickening_button = QPushButton("Apply")
-
+        # Action buttons
+        self.apply_button = QPushButton("Apply")
+        self.reset_button = QPushButton("Reset")
+        self.reset_button.setToolTip(
+            "Restore original trailing-edge thickness scaled to the current chord length."
+        )
 
         # Layout
         layout = QVBoxLayout()
@@ -42,12 +45,13 @@ class AirfoilSettingsWidget(QGroupBox):
         chord_row.addStretch(1)
         layout.addLayout(chord_row)
 
-        # TE thickness row with thickening button
+        # TE thickness row with Apply and Reset buttons
         te_row = QHBoxLayout()
         te_row.addWidget(QLabel("TE Thickness (mm):"))
         te_row.addWidget(self.te_thickness_input)
-        te_row.addWidget(self.toggle_thickening_button)
+        te_row.addWidget(self.apply_button)
+        te_row.addWidget(self.reset_button)
         te_row.addStretch(1)
         layout.addLayout(te_row)
 
-        self.setLayout(layout) 
+        self.setLayout(layout)

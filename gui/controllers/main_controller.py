@@ -48,9 +48,10 @@ class MainController(QObject):
         fp.export_dat_button.clicked.connect(self.file_controller.export_dat_file)
 
         airfoil = self.window.airfoil_settings_panel
-        airfoil.toggle_thickening_button.clicked.connect(self.ui_state_controller.handle_toggle_thickening)
+        airfoil.apply_button.clicked.connect(self.ui_state_controller.handle_apply_parameters)
+        airfoil.reset_button.clicked.connect(self.ui_state_controller.handle_reset_thickness)
         airfoil.te_thickness_input.textChanged.connect(self.ui_state_controller.handle_thickness_input_changed)
-        airfoil.chord_length_input.editingFinished.connect(self.ui_state_controller.handle_chord_changed)
+        airfoil.chord_length_input.textChanged.connect(self.ui_state_controller.handle_chord_input_changed)
 
         comb = self.window.comb_panel
         comb.comb_scale_slider.valueChanged.connect(self.ui_state_controller.handle_comb_params_changed)
@@ -60,10 +61,7 @@ class MainController(QObject):
 
     def _update_plot_from_processor(self, plot_data: dict[str, Any]) -> None:
         self._last_plot_data = plot_data.copy()
-        try:
-            chord_length_mm = float(self.window.airfoil_settings_panel.chord_length_input.text())
-        except Exception:
-            chord_length_mm = None
+        chord_length_mm = self.ui_state_controller.applied_chord_mm
 
         plot_data_without_chord = {k: v for k, v in plot_data.items() if k != "chord_length_mm"}
         self.window.plot_widget.plot_airfoil(

@@ -64,14 +64,50 @@ class DesktopTests(unittest.TestCase):
         self.assertIn("Normal error:", self.window.status_log._text_edit.toPlainText())
         self.assertIsNotNone(self.controller.processor._last_plot_data["comb_error"])
 
-        # Thickness apply & remove
-        self.window.airfoil_settings_panel.te_thickness_input.setText("0.400")
-        self.window.airfoil_settings_panel.toggle_thickening_button.click()
+        panel = self.window.airfoil_settings_panel
+        self.assertEqual(panel.apply_button.text(), "Apply")
+        self.assertFalse(panel.apply_button.isEnabled())
+        self.assertFalse(panel.reset_button.isEnabled())
+
+        # Thickness apply & reset
+        panel.te_thickness_input.setText("0.400")
+        self.assertTrue(panel.apply_button.isEnabled())
+        self.assertTrue(panel.reset_button.isEnabled())
+        panel.apply_button.click()
         self.wait()
-        self.assertIsNotNone(self.fit.session.te_thickness)
-        self.window.airfoil_settings_panel.toggle_thickening_button.click()
+        self.assertEqual(panel.apply_button.text(), "Apply")
+        self.assertFalse(panel.apply_button.isEnabled())
+        self.assertTrue(panel.reset_button.isEnabled())
+        self.assertAlmostEqual(self.fit.session.te_thickness, 0.400 / 200.0)
+
+        # Changing only chord scales thickness and enables Apply without refitting
+        panel.chord_length_input.setText("400")
+        self.assertEqual(panel.te_thickness_input.text(), "0.800")
+        self.assertTrue(panel.apply_button.isEnabled())
+        panel.apply_button.click()
+        self.assertFalse(panel.apply_button.isEnabled())
+        self.assertEqual(self.controller.ui_state_controller.applied_chord_mm, 400.0)
+        self.assertAlmostEqual(self.fit.session.te_thickness, 0.400 / 200.0)
+
+        # Changing both thickness and chord (in either order) applies both new values
+        panel.te_thickness_input.setText("0.900")
+        panel.chord_length_input.setText("300")
+        self.assertEqual(panel.te_thickness_input.text(), "0.900")
+        self.assertTrue(panel.apply_button.isEnabled())
+        panel.apply_button.click()
+        self.wait()
+        self.assertFalse(panel.apply_button.isEnabled())
+        self.assertEqual(self.controller.ui_state_controller.applied_chord_mm, 300.0)
+        self.assertAlmostEqual(self.fit.session.te_thickness, 0.900 / 300.0)
+
+        # Reset restores original thickness scaled to current chord
+        orig_scaled = self.controller.ui_state_controller._source_thickness() * 300.0
+        panel.reset_button.click()
         self.wait()
         self.assertIsNone(self.fit.session.te_thickness)
+        self.assertEqual(panel.te_thickness_input.text(), f"{orig_scaled:.3f}")
+        self.assertFalse(panel.apply_button.isEnabled())
+        self.assertFalse(panel.reset_button.isEnabled())
 
     def test_bsp_export_and_loft_compatible_export(self):
         self.load_dat()

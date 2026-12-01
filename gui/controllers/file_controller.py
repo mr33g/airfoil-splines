@@ -185,7 +185,7 @@ class FileController:
         controller.session = session
         controller._sync_model()
         if self.ui_state_controller:
-            self.ui_state_controller._calculate_initial_thickness()
+            self.ui_state_controller.prepare_for_loaded_airfoil()
         controller._update_final_error_metrics()
         controller._update_plot_with_bsplines()
         return True
@@ -245,17 +245,20 @@ class FileController:
             )
             return
 
-        try:
-            chord_length_mm = float(
-                self.window.airfoil_settings_panel.chord_length_input.text()
-            )
-            if not math.isfinite(chord_length_mm) or chord_length_mm <= 0:
-                raise ValueError("Chord length must be positive.")
-        except ValueError:
-            self.processor.log_message.emit(
-                "Error: Invalid chord length. Please enter a number."
-            )
-            return
+        if self.ui_state_controller is not None:
+            chord_length_mm = self.ui_state_controller.applied_chord_mm
+        else:
+            try:
+                chord_length_mm = float(
+                    self.window.airfoil_settings_panel.chord_length_input.text()
+                )
+                if not math.isfinite(chord_length_mm) or chord_length_mm <= 0:
+                    raise ValueError("Chord length must be positive.")
+            except ValueError:
+                self.processor.log_message.emit(
+                    "Error: Invalid chord length. Please enter a number."
+                )
+                return
 
         export_mode = DXF_EXPORT_MODE_NURBS
         file_panel = getattr(self.window, "file_panel", None)
