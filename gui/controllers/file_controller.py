@@ -15,11 +15,7 @@ from scipy import interpolate
 
 from gui.airfoil_model import AirfoilModel
 from gui import config
-from utils.dxf_exporter import (
-    DXF_EXPORT_MODE_BEZIER,
-    DXF_EXPORT_MODE_NURBS,
-    export_bspline_to_dxf,
-)
+from utils.dxf_exporter import export_bspline_to_dxf
 from airfoil_splines_core import (
     AirfoilProcessor,
     convert_to_fixed_x,
@@ -174,11 +170,8 @@ class FileController:
             has_reference = source.load_airfoil_data_and_initialize_model(reference_path)
         if not has_reference:
             source.upper_data, source.lower_data = self._sample_bsp_curves(model.upper_curve, model.lower_curve)
-            source.upper_display_reference_data = source.upper_data.copy()
-            source.lower_display_reference_data = source.lower_data.copy()
             source.airfoil_name = data.airfoil_name
         self.processor.source = source
-        self.processor.loaded_file_kind = ".bsp"
         self.processor.error_reference_available = has_reference
         self.processor.error_metrics = {}
         controller = self.window.bspline_controller
@@ -216,30 +209,13 @@ class FileController:
 
     def export_dxf(self) -> None:
         """Export the current B-spline model as a DXF file."""
-        # Check if B-spline is available and fitted
         bspline_proc = self._get_bspline_processor()
-        bspline_fitted = False
-        if bspline_proc is not None:
-            try:
-                bspline_fitted = bool(getattr(bspline_proc, "fitted", False))
-            except Exception:
-                bspline_fitted = False
-
-        if not bspline_fitted or getattr(bspline_proc, "upper_control_points", None) is None or \
-           getattr(bspline_proc, "lower_control_points", None) is None:
-            self.processor.log_message.emit(
-                "Error: B-spline model not available for export. Please fit B-spline first."
-            )
-            return
-
-        # Use B-spline export
-        self.export_bspline_dxf()
-    
-    def export_bspline_dxf(self) -> None:
-        """Export the current B-spline model as a DXF file."""
-        # Check if B-spline processor is available and fitted
-        bspline_proc = self._get_bspline_processor()
-        if bspline_proc is None or not getattr(bspline_proc, "fitted", False):
+        if (
+            bspline_proc is None
+            or not getattr(bspline_proc, "fitted", False)
+            or getattr(bspline_proc, "upper_control_points", None) is None
+            or getattr(bspline_proc, "lower_control_points", None) is None
+        ):
             self.processor.log_message.emit(
                 "Error: B-spline model not available for export. Please fit B-spline first."
             )
@@ -259,13 +235,6 @@ class FileController:
                     "Error: Invalid chord length. Please enter a number."
                 )
                 return
-
-        export_mode = DXF_EXPORT_MODE_NURBS
-        file_panel = getattr(self.window, "file_panel", None)
-        if file_panel is not None:
-            as_bezier_checkbox = getattr(file_panel, "export_dxf_as_bezier_checkbox", None)
-            if as_bezier_checkbox is not None and as_bezier_checkbox.isChecked():
-                export_mode = DXF_EXPORT_MODE_BEZIER
 
         default_filename = self._get_default_dxf_filename()
         file_path, loft_compatible = self._choose_spline_export(
@@ -289,7 +258,6 @@ class FileController:
             export_model,
             chord_length_mm,
             self.processor.log_message.emit,
-            export_mode=export_mode,
         )
 
         if not dxf_doc:

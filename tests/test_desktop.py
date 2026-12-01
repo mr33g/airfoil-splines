@@ -11,7 +11,6 @@ from PySide6.QtWidgets import QApplication
 
 from gui.controllers import MainController
 from gui.main_window import MainWindow
-from test_fit_session import source_data
 
 
 def _sample_dat_text():

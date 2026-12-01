@@ -60,7 +60,6 @@ class MainController(QObject):
         error_comb.comb_scale_slider.valueChanged.connect(self.ui_state_controller.handle_comb_params_changed)
 
     def _update_plot_from_processor(self, plot_data: dict[str, Any]) -> None:
-        self._last_plot_data = plot_data.copy()
         chord_length_mm = self.ui_state_controller.applied_chord_mm
 
         plot_data_without_chord = {k: v for k, v in plot_data.items() if k != "chord_length_mm"}

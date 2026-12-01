@@ -7,13 +7,10 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QVBoxLayout,
     QPushButton,
-    QCheckBox,
     QLabel,
     QWidget,
-    QSizePolicy,
     QSpinBox,
 )
-from PySide6.QtCore import Qt
 
 from gui import config
 
@@ -25,24 +22,18 @@ class FileControlPanel(QGroupBox):
 
         # --- Widgets -----------------------------------------------------
         self.load_button = QPushButton("Load Airfoil File")
-        self.load_button.setMinimumWidth(120)  # Give button a minimum width
+        self.load_button.setMinimumWidth(120)
         self.file_path_label = QLabel("No file loaded")
-        
+
         self.export_dxf_button = QPushButton("Export DXF")
-        self.export_dxf_button.setMinimumWidth(120)  # Give button a minimum width
-        self.export_dxf_as_bezier_checkbox = QCheckBox("As Bezier")
-        self.export_dxf_as_bezier_checkbox.setToolTip(
-            "When enabled, DXF export decomposes each B-spline into piecewise Bezier segments."
-        )
+        self.export_dxf_button.setMinimumWidth(120)
 
         self.export_bsp_button = QPushButton("Export BSP")
-        self.export_bsp_button.setMinimumWidth(120)  # Give button a minimum width
+        self.export_bsp_button.setMinimumWidth(120)
 
         self.export_dat_button = QPushButton("Export DAT")
-        self.export_dat_button.setMinimumWidth(120)  # Give button a minimum width
-        
+        self.export_dat_button.setMinimumWidth(120)
 
-        
         self.points_per_surface_label = QLabel("Points per surface:")
         self.points_per_surface_input = QSpinBox()
         self.points_per_surface_input.setMinimum(10)
@@ -58,9 +49,6 @@ class FileControlPanel(QGroupBox):
             self.points_per_surface_label.setVisible(False)
             self.points_per_surface_input.setVisible(False)
 
-        if not config.ENABLE_DXF_BEZIER_EXPORT:
-            self.export_dxf_as_bezier_checkbox.setVisible(False)
-        
         # --- Layout ------------------------------------------------------
         file_layout = QHBoxLayout()
         file_layout.setSpacing(10)
@@ -70,9 +58,7 @@ class FileControlPanel(QGroupBox):
         export_layout = QHBoxLayout()
         export_layout.setSpacing(10)
         export_layout.addWidget(self.export_dxf_button)
-        export_layout.addWidget(self.export_dxf_as_bezier_checkbox)
         export_layout.addWidget(self.export_bsp_button)
-
         export_layout.addStretch(1)
 
         dat_export_layout = QHBoxLayout()

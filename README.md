@@ -63,11 +63,11 @@ python run_gui.py
 2. **Inspect Curvature and Error**  
    - Use the **Curvature Comb** and **Error Comb** sliders to inspect curvature continuity and signed normal (perpendicular) deviation against the original `.dat` coordinates.
 
-3. **Trailing Edge Thickening**  
-   Enter a thickness value in millimeters and click *Apply* to add a blunt trailing edge (or *Remove* to restore the original trailing edge). The offset is applied using an exponential chordwise blend that preserves leading-edge geometry, and the airfoil is automatically refitted.
+3. **Airfoil Parameters & Trailing Edge Thickening**  
+   Enter chord length and trailing-edge thickness in millimeters and click *Apply* (or click *Reset* to restore the original trailing-edge thickness scaled to the current chord). Changing only chord length scales the trailing-edge thickness proportionally; changing both applies both new values. The trailing-edge offset uses an exponential chordwise blend that preserves leading-edge geometry, and the airfoil is automatically refitted when normalized thickness changes.
 
 4. **Export**  
-   - *Export DXF*: Exports upper and lower curves scaled to the specified chord length. Enable *As Bezier* to export piecewise Bézier segments instead of NURBS.
+   - *Export DXF*: Exports upper and lower NURBS B-spline curves scaled to the applied chord length.
    - *Export BSP*: Saves control points and knot vectors in the JSON-based `.bsp` format used for tool interchange.
    - *Export DAT*: Saves a resampled coordinate file in Selig format.
 
@@ -83,7 +83,7 @@ Override lookup order:
 2. `airfoil_splines.config.json` next to the executable
 3. `airfoil_splines.config.json` in the project root (development fallback)
 
-Available keys include UI/display preferences (`DEFAULT_CHORD_LENGTH_MM`, `DEFAULT_TE_THICKNESS_MM`, `ENABLE_BSP_EXPORT`, `ENABLE_DAT_EXPORT`, `ENABLE_DXF_BEZIER_EXPORT`, `PLOT_POINTS_PER_SURFACE`, `PLOT_CURVATURE_WEIGHT`, `COMB_DENSITY_*`, `COMB_SCALE_DEFAULT`, `DEBUG_WORKER_LOGGING`) as well as all `AUTO_FIT_*` fitter and curvature-guard thresholds (see `setup/default-config.json` and `airfoil-splines-core/README.md`).
+Available keys include UI/display preferences (`DEFAULT_CHORD_LENGTH_MM`, `DEFAULT_TE_THICKNESS_MM`, `ENABLE_BSP_EXPORT`, `ENABLE_DAT_EXPORT`, `PLOT_POINTS_PER_SURFACE`, `COMB_DENSITY_*`, `COMB_SCALE_DEFAULT`, `DEBUG_WORKER_LOGGING`) as well as all `AUTO_FIT_*` fitter and curvature-guard thresholds (see `setup/default-config.json` and `airfoil-splines-core/README.md`).
 
 ## Background & Architecture
 

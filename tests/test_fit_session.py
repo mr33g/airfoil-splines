@@ -14,8 +14,6 @@ def source_data():
     y = 0.12 * np.sqrt(x) * (1 - x)
     source.upper_data = np.column_stack((x, y))
     source.lower_data = np.column_stack((x, -y))
-    source.upper_display_reference_data = source.upper_data.copy()
-    source.lower_display_reference_data = source.lower_data.copy()
     return source
 
 

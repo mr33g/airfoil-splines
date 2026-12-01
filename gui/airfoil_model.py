@@ -1,5 +1,4 @@
 """Qt signals and plot data around a headless airfoil-splines-core source model."""
-from pathlib import Path
 from PySide6.QtCore import QObject, Signal
 from airfoil_splines_core import AirfoilProcessor
 from airfoil_splines_core.bspline_helper import apply_te_thickness_to_reference
@@ -14,7 +13,6 @@ class AirfoilModel(QObject):
         super().__init__(parent)
         self.source = AirfoilProcessor(logger_func=self.log_message.emit)
         self.error_reference_available = False
-        self.loaded_file_kind = None
         self.error_metrics = {}
         self.display_te_thickness = None
 
@@ -23,13 +21,9 @@ class AirfoilModel(QObject):
         if not candidate.load_airfoil_data_and_initialize_model(path):
             return False
         self.source = candidate
-        self.loaded_file_kind = Path(path).suffix.lower()
         self.error_reference_available = True
         self.error_metrics = {}
         return True
-
-    def is_trailing_edge_thickened(self):
-        return self.source.is_trailing_edge_thickened()
 
     @property
     def upper_data(self):
@@ -38,14 +32,6 @@ class AirfoilModel(QObject):
     @property
     def lower_data(self):
         return self.source.lower_data
-
-    @property
-    def upper_display_reference_data(self):
-        return self.source.upper_display_reference_data
-
-    @property
-    def lower_display_reference_data(self):
-        return self.source.lower_display_reference_data
 
     @property
     def airfoil_name(self):
@@ -59,11 +45,8 @@ class AirfoilModel(QObject):
         error_comb_scale=100,
     ) -> dict:
         """Build a complete plot payload from current core state and optional B-spline state."""
-        display_upper = self.upper_display_reference_data
-        display_lower = self.lower_display_reference_data
-        if display_upper is None or display_lower is None:
-            display_upper = self.upper_data
-            display_lower = self.lower_data
+        display_upper = self.upper_data
+        display_lower = self.lower_data
 
         if self.display_te_thickness is not None and display_upper is not None:
             display_upper, display_lower = apply_te_thickness_to_reference(
@@ -72,7 +55,6 @@ class AirfoilModel(QObject):
         plot_data = {
             'upper_data': display_upper,
             'lower_data': display_lower,
-            'geometry_metrics': None,
         }
 
         if bspline_processor is None:
@@ -85,7 +67,6 @@ class AirfoilModel(QObject):
                 'bspline_upper_control_points': bspline_processor.upper_control_points,
                 'bspline_lower_control_points': bspline_processor.lower_control_points,
                 'comb_bspline': comb_bspline,
-                'curve_label': 'B-spline',
                 'bspline_is_blunt': not bspline_processor.is_sharp_te,
                 'bspline_num_cp_upper': bspline_processor.num_cp_upper,
                 'bspline_num_cp_lower': bspline_processor.num_cp_lower,

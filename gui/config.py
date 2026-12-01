@@ -10,9 +10,7 @@ DEFAULT_CHORD_LENGTH_MM: float = 200.0
 DEFAULT_TE_THICKNESS_MM: float = 0.0
 ENABLE_BSP_EXPORT: bool = True
 ENABLE_DAT_EXPORT: bool = True
-ENABLE_DXF_BEZIER_EXPORT: bool = False
 PLOT_POINTS_PER_SURFACE: int = 500
-PLOT_CURVATURE_WEIGHT: float = 0.85  # 0 = uniform, 1 = fully curvature-driven
 COMB_DENSITY_MIN: int = 100
 COMB_DENSITY_MAX: int = 1000
 COMB_DENSITY_DEFAULT: int = 200
@@ -40,7 +38,6 @@ AUTO_FIT_MAX_FWD_ASINH_EXCESS_TV: float = core_config.AUTO_FIT_MAX_FWD_ASINH_EXC
 AUTO_FIT_FWD_ASINH_MIN_JUMP: float = core_config.AUTO_FIT_FWD_ASINH_MIN_JUMP
 
 USER_CONFIG_FILENAME = "airfoil_splines.config.json"
-LOADED_USER_CONFIG_PATH: str | None = None
 
 
 def _candidate_user_config_paths() -> list[Path]:
@@ -78,8 +75,6 @@ def _coerce_override_value(default_value: object, override_value: object) -> obj
 
 
 def _apply_user_overrides() -> None:
-    global LOADED_USER_CONFIG_PATH
-
     for cfg_path in _candidate_user_config_paths():
         if not cfg_path.is_file():
             continue
@@ -113,7 +108,6 @@ def _apply_user_overrides() -> None:
 
             globals()[name] = new_value
 
-        LOADED_USER_CONFIG_PATH = str(cfg_path)
         return
 
 

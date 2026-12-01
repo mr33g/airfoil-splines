@@ -47,15 +47,6 @@ class StatusLogWidget(QWidget):
         if self._spinner_active:
             self._add_spinner_line()
 
-    def clear(self) -> None:
-        """Clear the log widget."""
-        self.stop_spinner()
-        self._text_edit.clear()
-
-    def widget(self) -> QTextEdit:  # pragma: no cover
-        """Return the underlying ``QTextEdit`` instance."""
-        return self._text_edit
-    
     def start_spinner(self, message: str = "Processing") -> None:
         """Start a text-based spinner animation with the given message."""
         if self._spinner_active:

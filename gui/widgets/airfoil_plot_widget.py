@@ -26,7 +26,6 @@ KEY_ERROR_COMB_TIPS = "B-spline Error Comb Tips"
 KEY_BSPLINE_COMB_TIPS = "B-spline Comb Tips Polyline"
 KEY_BSPLINE_ERROR_TEXT = "B-spline Error Text"
 KEY_BSPLINE_MAX_ERROR_MARKERS = "B-spline Max. Error Markers"
-KEY_GEOMETRY_METRICS_TEXT = "Geometry Metrics Text"
 
 
 class AirfoilPlotWidget(pg.PlotWidget):
@@ -58,7 +57,6 @@ class AirfoilPlotWidget(pg.PlotWidget):
         upper_data,
         lower_data,
         chord_length_mm=None,
-        geometry_metrics=None,
         bspline_upper_curve=None,
         bspline_lower_curve=None,
         bspline_upper_control_points=None,
@@ -69,13 +67,11 @@ class AirfoilPlotWidget(pg.PlotWidget):
         bspline_lower_max_error_idx=None,
         comb_bspline=None,
         comb_error=None,
-        curve_label="B-spline",
         bspline_is_blunt=False,
         bspline_num_cp_upper=None,
         bspline_num_cp_lower=None,
     ):
         """Render current airfoil and optional B-spline layers."""
-        self._curve_label = curve_label
         palette = self._build_palette()
         self._capture_visibility_state()
         self._reset_plot_canvas()
@@ -102,7 +98,6 @@ class AirfoilPlotWidget(pg.PlotWidget):
             bspline_num_cp_upper,
             bspline_num_cp_lower,
         )
-        self._plot_geometry_metrics(geometry_metrics)
 
         self._update_error_text_positions()
         self._restore_visibility_state()
@@ -125,10 +120,6 @@ class AirfoilPlotWidget(pg.PlotWidget):
             "control_blunt_pen": pg.mkPen((148, 0, 211), width=1.5),
             "knot_pen": pg.mkPen((255, 215, 0), width=1.5),
             "knot_brush": pg.mkBrush((255, 215, 0, 220)),
-            "cp_d4_upper": pg.mkPen((255, 140, 0), width=2.0),
-            "cp_d4_lower": pg.mkPen((0, 220, 180), width=2.0),
-            "cp_d4_upper_brush": pg.mkBrush((255, 140, 0, 230)),
-            "cp_d4_lower_brush": pg.mkBrush((0, 220, 180, 230)),
         }
 
     def _reset_plot_canvas(self) -> None:
@@ -178,13 +169,13 @@ class AirfoilPlotWidget(pg.PlotWidget):
             control_pen = palette["control_blunt_line"]
             control_brush = palette["control_blunt_brush"]
             control_symbol_pen = palette["control_blunt_pen"]
-            curve_name_prefix = "Cubic interpolant" if self._curve_label == "Cubic interpolant" else "Thickened B-spline"
+            curve_name_prefix = "Thickened B-spline"
         else:
             curve_pens = [palette["curve_sharp_a"], palette["curve_sharp_b"]]
             control_pen = palette["control_sharp_line"]
             control_brush = palette["control_sharp_brush"]
             control_symbol_pen = palette["control_sharp_pen"]
-            curve_name_prefix = self._curve_label
+            curve_name_prefix = "B-spline"
 
         for curve, surface_name in ((bspline_upper_curve, "Upper"), (bspline_lower_curve, "Lower")):
             if curve is None:
@@ -415,28 +406,6 @@ class AirfoilPlotWidget(pg.PlotWidget):
             return f"Control Points (Lower): {bspline_num_cp_lower}<br/>"
         return ""
 
-    def _plot_geometry_metrics(self, geometry_metrics) -> None:
-        if not geometry_metrics:
-            return
-
-        t_pct = geometry_metrics.get("thickness_percent")
-        c_pct = geometry_metrics.get("camber_percent")
-        wedge = geometry_metrics.get("te_wedge_angle_deg")
-        le_r = geometry_metrics.get("le_radius_percent")
-        x_t = geometry_metrics.get("x_t_percent", 0.0)
-        x_c = geometry_metrics.get("x_c_percent", 0.0)
-        geo_html = (
-            '<div style="text-align: right; color: #F0E68C; font-size: 10pt;">'
-            f"Thickness: {t_pct:.2f}% (x: {x_t:.1f}%)<br/>"
-            f"Camber: {c_pct:.2f}% (x: {x_c:.1f}%)<br/>"
-            f"TE wedge: {wedge:.2f}&deg;<br/>"
-            f"LE Radius: {le_r:.3f}%"
-            "</div>"
-        )
-        geo_item = pg.TextItem(html=geo_html, anchor=(1, 1))
-        self.addItem(geo_item)
-        self._register_item(KEY_GEOMETRY_METRICS_TEXT, geo_item)
-
     def _set_initial_view_range_if_needed(self, upper_data, lower_data) -> None:
         if self._first_plot_done:
             return
@@ -502,12 +471,5 @@ class AirfoilPlotWidget(pg.PlotWidget):
         current_y = y_range[1] - y_padding
 
         text_bspline = self.plot_items.get(KEY_BSPLINE_ERROR_TEXT)
-        text_geo = self.plot_items.get(KEY_GEOMETRY_METRICS_TEXT)
-
-        y_offset = (y_range[1] - y_range[0]) * 0.06
         if text_bspline:
             text_bspline.setPos(top_right_x, current_y)
-            current_y -= y_offset
-        if text_geo:
-            bottom_right_y = y_range[0] + (y_range[1] - y_range[0]) * 0.02
-            text_geo.setPos(top_right_x, bottom_right_y)
