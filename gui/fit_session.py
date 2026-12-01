@@ -34,6 +34,7 @@ def default_auto_fit_config() -> AutoFitConfig:
         max_extra_turns_tv_ratio=gui_config.AUTO_FIT_MAX_EXTRA_TURNS_TV_RATIO,
         guard_min_rms_drop=gui_config.AUTO_FIT_GUARD_MIN_RMS_DROP,
         max_te_curvature_jump=gui_config.AUTO_FIT_MAX_TE_CURVATURE_JUMP,
+        guard_max_ref_multiplier=gui_config.AUTO_FIT_GUARD_MAX_REF_MULTIPLIER,
         fwd_x_min=gui_config.AUTO_FIT_FWD_X_MIN,
         fwd_x_max=gui_config.AUTO_FIT_FWD_X_MAX,
         max_fwd_asinh_excess_tv=gui_config.AUTO_FIT_MAX_FWD_ASINH_EXCESS_TV,
