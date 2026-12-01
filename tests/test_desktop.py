@@ -107,6 +107,30 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(panel.te_thickness_input.text(), f"{orig_scaled:.3f}")
         self.assertFalse(panel.apply_button.isEnabled())
         self.assertFalse(panel.reset_button.isEnabled())
+        self.assertEqual(panel.fit_bias_slider.value(), 0)
+        self.assertEqual(panel.fit_bias_label.text(), "Auto (0%)")
+        self.assertFalse(hasattr(panel, "reset_bias_button"))
+
+        # Moving Fit Balance slider updates label and enables Apply without immediate refit
+        panel.fit_bias_slider.setValue(-45)
+        self.assertEqual(panel.fit_bias_label.text(), "Smooth (-45%)")
+        self.assertTrue(panel.apply_button.isEnabled())
+        self.assertAlmostEqual(self.fit.session.fit_bias, 0.0)
+
+        # Returning slider to applied value disables Apply again without refitting
+        panel.fit_bias_slider.setValue(0)
+        self.assertEqual(panel.fit_bias_label.text(), "Auto (0%)")
+        self.assertFalse(panel.apply_button.isEnabled())
+
+        # Applying a non-zero Fit Balance refits and disables Apply until changed again
+        panel.fit_bias_slider.setValue(60)
+        self.assertEqual(panel.fit_bias_label.text(), "Accurate (+60%)")
+        self.assertTrue(panel.apply_button.isEnabled())
+        panel.apply_button.click()
+        self.wait()
+        self.assertAlmostEqual(self.fit.session.fit_bias, 0.60)
+        self.assertFalse(panel.apply_button.isEnabled())
+        self.assertIn("balance +60%", self.window.status_log._text_edit.toPlainText())
 
     def test_bsp_export_and_loft_compatible_export(self):
         self.load_dat()

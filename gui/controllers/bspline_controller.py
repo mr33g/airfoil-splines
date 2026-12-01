@@ -39,19 +39,37 @@ class BSplineController(QObject):
         source = self.processor.source
         return self._start("Fitting B-spline", lambda session: session.fit(source))
 
-    def apply_te_thickening(self, te_thickness_percent, pending_chord_mm=None):
+    def apply_airfoil_parameters(self, *, te_thickness, fit_bias: float, pending_chord_mm=None):
+        if not self.processor.error_reference_available:
+            self.window.status_log.append("Fitting requires original DAT reference points.")
+            return False
         source = self.processor.source
+        bias_changed = abs(float(fit_bias) - self.session.fit_bias) > 1e-6
+        if bias_changed:
+            label = "Fitting B-spline"
+        elif te_thickness is None:
+            label = "Removing TE thickness"
+        else:
+            label = "Applying TE thickness"
         return self._start(
-            "Applying TE thickness",
-            lambda session: session.thicken(source, te_thickness_percent / 100.0),
+            label,
+            lambda session: session.apply_parameters(
+                source, te_thickness=te_thickness, fit_bias=fit_bias
+            ),
+            pending_chord_mm=pending_chord_mm,
+        )
+
+    def apply_te_thickening(self, te_thickness_percent, pending_chord_mm=None):
+        return self.apply_airfoil_parameters(
+            te_thickness=te_thickness_percent / 100.0,
+            fit_bias=self.session.fit_bias,
             pending_chord_mm=pending_chord_mm,
         )
 
     def remove_te_thickening(self, pending_chord_mm=None):
-        source = self.processor.source
-        return self._start(
-            "Removing TE thickness",
-            lambda session: session.thicken(source, None),
+        return self.apply_airfoil_parameters(
+            te_thickness=None,
+            fit_bias=self.session.fit_bias,
             pending_chord_mm=pending_chord_mm,
         )
 
@@ -84,8 +102,10 @@ class BSplineController(QObject):
                 ui_ctrl = self.window.controller.ui_state_controller
                 if pending_chord is not None:
                     ui_ctrl.on_parameters_applied(pending_chord)
-                elif self.session.te_thickness is None:
-                    ui_ctrl.sync_inputs_to_applied()
+                else:
+                    ui_ctrl.sync_bias_to_applied()
+                    if self.session.te_thickness is None:
+                        ui_ctrl.sync_inputs_to_applied()
                 self._update_final_error_metrics()
                 self._update_plot_with_bsplines()
         finally:

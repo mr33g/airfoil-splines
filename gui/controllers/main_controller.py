@@ -52,6 +52,7 @@ class MainController(QObject):
         airfoil.reset_button.clicked.connect(self.ui_state_controller.handle_reset_thickness)
         airfoil.te_thickness_input.textChanged.connect(self.ui_state_controller.handle_thickness_input_changed)
         airfoil.chord_length_input.textChanged.connect(self.ui_state_controller.handle_chord_input_changed)
+        airfoil.fit_bias_slider.valueChanged.connect(self.ui_state_controller.handle_fit_bias_changed)
 
         comb = self.window.comb_panel
         comb.comb_scale_slider.valueChanged.connect(self.ui_state_controller.handle_comb_params_changed)

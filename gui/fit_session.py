@@ -9,6 +9,7 @@ from scipy.interpolate import BSpline
 from airfoil_splines_core import (
     AutoFitConfig,
     auto_fit_airfoil,
+    auto_fit_config_for_bias as core_auto_fit_config_for_bias,
     bspline_helper,
     normal_error_metrics,
 )
@@ -40,6 +41,18 @@ def default_auto_fit_config() -> AutoFitConfig:
         max_fwd_asinh_excess_tv=gui_config.AUTO_FIT_MAX_FWD_ASINH_EXCESS_TV,
         fwd_asinh_min_jump=gui_config.AUTO_FIT_FWD_ASINH_MIN_JUMP,
     )
+
+
+def default_fit_bias() -> float:
+    """Return clamped default fit bias in [-1.0, 1.0] from desktop config."""
+    return float(np.clip(gui_config.DEFAULT_FIT_BIAS_PERCENT / 100.0, -1.0, 1.0))
+
+
+def auto_fit_config_for_bias(
+    bias: float, base: AutoFitConfig | None = None
+) -> AutoFitConfig:
+    """Scale AutoFitConfig smoothly between -1.0 (Smooth) and +1.0 (Accurate)."""
+    return core_auto_fit_config_for_bias(bias, base or default_auto_fit_config())
 
 
 @dataclass
@@ -98,6 +111,7 @@ class FitSession:
     def __init__(self):
         self.model = SplineModel()
         self.te_thickness = None
+        self.fit_bias = default_fit_bias()
         self.auto_fit_result = None
 
     def fit(self, source, config: AutoFitConfig | None = None) -> str:
@@ -108,7 +122,8 @@ class FitSession:
         upper, lower = np.array(upper, copy=True), np.array(lower, copy=True)
         if self.te_thickness is not None:
             upper, lower = apply_te_thickness_to_reference(upper, lower, self.te_thickness)
-        result = auto_fit_airfoil(upper, lower, config or default_auto_fit_config())
+        active_cfg = config or auto_fit_config_for_bias(self.fit_bias)
+        result = auto_fit_airfoil(upper, lower, active_cfg)
         if result.curves is None or not result.valid_geometry:
             raise ValueError(f"Auto fit failed ({result.status}).")
 
@@ -117,25 +132,50 @@ class FitSession:
 
         max_ppm = result.metrics["max_normal_ppm"]
         rms_ppm = result.metrics["rms_normal_ppm"]
+        bias_pct = int(round(self.fit_bias * 100))
+        bias_tag = f", balance {bias_pct:+d}%" if config is None and bias_pct != 0 else ""
         return (
-            f"Auto fit (deg {result.degree}, G{result.continuity}, "
+            f"Auto fit (deg {result.degree}, G{result.continuity}{bias_tag}, "
             f"poles {result.poles[0]}/{result.poles[1]}): {result.status} — "
             f"normal max {max_ppm:.1f} ppm, RMS {rms_ppm:.1f} ppm ({result.seconds:.2f} s)."
         )
+
+    def apply_parameters(self, source, *, te_thickness, fit_bias: float) -> str:
+        if not self.model.is_fitted():
+            raise ValueError("Fit a model before applying parameters.")
+        if te_thickness is not None and (not np.isfinite(te_thickness) or te_thickness < 0):
+            raise ValueError("Trailing-edge thickness must be finite and nonnegative.")
+        if not np.isfinite(fit_bias):
+            raise ValueError("Fit balance bias must be finite.")
+        clamped_bias = float(np.clip(fit_bias, -1.0, 1.0))
+        prev_te = self.te_thickness
+        prev_bias = self.fit_bias
+        te_changed = (prev_te is None) != (te_thickness is None) or (
+            prev_te is not None and te_thickness is not None and abs(prev_te - te_thickness) > 1e-9
+        )
+        bias_changed = abs(prev_bias - clamped_bias) > 1e-9
+        self.te_thickness = te_thickness
+        self.fit_bias = clamped_bias
+        try:
+            fit_msg = self.fit(source)
+        except Exception:
+            self.te_thickness = prev_te
+            self.fit_bias = prev_bias
+            raise
+        if te_changed and not bias_changed:
+            return (
+                "Trailing-edge thickness removed."
+                if te_thickness is None
+                else "Trailing-edge thickness applied."
+            )
+        return fit_msg
 
     def thicken(self, source, thickness) -> str:
         if not self.model.is_fitted():
             raise ValueError("Fit a model before changing trailing-edge thickness.")
         if thickness is not None and (not np.isfinite(thickness) or thickness < 0):
             raise ValueError("Trailing-edge thickness must be finite and nonnegative.")
-        previous = self.te_thickness
-        self.te_thickness = thickness
-        try:
-            self.fit(source)
-        except Exception:
-            self.te_thickness = previous
-            raise
-        return "Trailing-edge thickness removed." if thickness is None else "Trailing-edge thickness applied."
+        return self.apply_parameters(source, te_thickness=thickness, fit_bias=self.fit_bias)
 
     def error_metrics(self, source):
         upper, lower = source.error_reference_data()

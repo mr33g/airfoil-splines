@@ -63,8 +63,8 @@ python run_gui.py
 2. **Inspect Curvature and Error**  
    - Use the **Curvature Comb** and **Error Comb** sliders to inspect curvature continuity and signed normal (perpendicular) deviation against the original `.dat` coordinates.
 
-3. **Airfoil Parameters & Trailing Edge Thickening**  
-   Enter chord length and trailing-edge thickness in millimeters and click *Apply* (or click *Reset* to restore the original trailing-edge thickness scaled to the current chord). Changing only chord length scales the trailing-edge thickness proportionally; changing both applies both new values. The trailing-edge offset uses an exponential chordwise blend that preserves leading-edge geometry, and the airfoil is automatically refitted when normalized thickness changes.
+3. **Airfoil Parameters, Trailing Edge Thickening & Fit Balance**  
+   Enter chord length and trailing-edge thickness in millimeters (click *Reset* next to TE thickness to restore the original trailing-edge gap scaled to the current chord), optionally adjust the **Fit Balance** slider between *Smooth* (`-100%`) and *Accurate* (`+100%`) around *Auto* (`0%`), and click *Apply*. Changing only chord length scales the trailing-edge thickness proportionally without refitting; changing normalized trailing-edge thickness or fit balance automatically refits the B-spline. The **Fit Balance** slider smoothly coordinates accuracy targets, noise-floor stopping, pole limits, and curvature-guard budgets around the configured baseline.
 
 4. **Export**  
    - *Export DXF*: Exports upper and lower NURBS B-spline curves scaled to the applied chord length.
@@ -90,6 +90,7 @@ Override lookup order:
 | `DEBUG_WORKER_LOGGING` | `false` (`true` in dev) | Stream detailed coordinate-normalization and step-by-step fitter logs to the status log. |
 | `DEFAULT_CHORD_LENGTH_MM` | `200.0` | Initial chord length (mm) populated in *Airfoil Parameters*. |
 | `DEFAULT_TE_THICKNESS_MM` | `0.0` | Fallback trailing-edge thickness (mm) before an airfoil is loaded; once loaded, `.dat` files initialize to their native trailing-edge gap scaled to the active chord. |
+| `DEFAULT_FIT_BIAS_PERCENT` | `0` | Initial **Fit Balance** slider position (`-100` = maximum smoothness, `0` = automatic balanced defaults, `+100` = maximum coordinate accuracy). |
 | `ENABLE_BSP_EXPORT` | `true` | Show the *Export BSP* button for JSON B-spline interchange files. |
 | `ENABLE_DAT_EXPORT` | `true` | Show the *Export DAT* button for resampled Selig `.dat` files. |
 | `PLOT_POINTS_PER_SURFACE` | `500` | Number of curve samples drawn per surface in the viewport. |

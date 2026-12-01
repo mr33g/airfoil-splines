@@ -5,7 +5,12 @@ import numpy as np
 
 from airfoil_splines_core import AirfoilProcessor, convert_to_fixed_x
 from airfoil_splines_core.auto_fit import nose_continuity_metrics
-from gui.fit_session import FitSession, SplineModel
+from gui.fit_session import (
+    FitSession,
+    SplineModel,
+    auto_fit_config_for_bias,
+    default_auto_fit_config,
+)
 
 
 def source_data():
@@ -63,3 +68,29 @@ class FitSessionTests(unittest.TestCase):
         for thickness in (-1, float("nan"), float("inf")):
             with self.assertRaises(ValueError):
                 self.session.thicken(self.source, thickness)
+
+    def test_fit_bias_scaling_and_session_apply_parameters(self):
+        base = default_auto_fit_config()
+        self.assertEqual(auto_fit_config_for_bias(0.0, base), base)
+
+        smooth = auto_fit_config_for_bias(-1.0, base)
+        accurate = auto_fit_config_for_bias(1.0, base)
+        self.assertGreater(smooth.target_max_ppm, base.target_max_ppm)
+        self.assertLess(accurate.target_max_ppm, base.target_max_ppm)
+        self.assertLess(smooth.max_poles, base.max_poles)
+        self.assertGreater(accurate.max_poles, base.max_poles)
+        self.assertLess(smooth.max_tv_jump_ratio, base.max_tv_jump_ratio)
+        self.assertGreater(accurate.max_tv_jump_ratio, base.max_tv_jump_ratio)
+
+        msg = self.session.apply_parameters(self.source, te_thickness=0.005, fit_bias=0.5)
+        self.assertIn("balance +50%", msg)
+        self.assertAlmostEqual(self.session.te_thickness, 0.005)
+        self.assertAlmostEqual(self.session.fit_bias, 0.5)
+
+        model = self.session.model
+        with patch("gui.fit_session.auto_fit_airfoil", side_effect=ValueError("failure")):
+            with self.assertRaises(ValueError):
+                self.session.apply_parameters(self.source, te_thickness=0.01, fit_bias=-0.5)
+        self.assertAlmostEqual(self.session.te_thickness, 0.005)
+        self.assertAlmostEqual(self.session.fit_bias, 0.5)
+        self.assertIs(self.session.model, model)

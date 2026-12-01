@@ -8,6 +8,7 @@ from airfoil_splines_core import config as core_config
 DEBUG_WORKER_LOGGING: bool = True
 DEFAULT_CHORD_LENGTH_MM: float = 200.0
 DEFAULT_TE_THICKNESS_MM: float = 0.0
+DEFAULT_FIT_BIAS_PERCENT: int = 0
 ENABLE_BSP_EXPORT: bool = True
 ENABLE_DAT_EXPORT: bool = True
 PLOT_POINTS_PER_SURFACE: int = 500
