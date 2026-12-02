@@ -40,6 +40,7 @@ def default_auto_fit_config() -> AutoFitConfig:
         fwd_x_max=gui_config.AUTO_FIT_FWD_X_MAX,
         max_fwd_asinh_excess_tv=gui_config.AUTO_FIT_MAX_FWD_ASINH_EXCESS_TV,
         fwd_asinh_min_jump=gui_config.AUTO_FIT_FWD_ASINH_MIN_JUMP,
+        min_spacing_fraction=gui_config.AUTO_FIT_MIN_SPACING_FRACTION,
     )
 
 

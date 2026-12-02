@@ -110,6 +110,7 @@ Override lookup order:
 | `AUTO_FIT_TARGET_RMS_PPM` | `25.0` | Target RMS normal deviation in ppm of chord (`25 ppm` = `0.0025%` chord). Both max and RMS targets must pass on a surface before pole refinement stops. |
 | `AUTO_FIT_MAX_POLES` | `12` | Maximum control points allowed per surface (`>= AUTO_FIT_DEGREE + 1`). |
 | `AUTO_FIT_ALLOW_ASYMMETRIC` | `true` | Allow independent upper/lower pole counts and per-surface curvature-guard freezing (e.g. a cambered upper surface can refine to 9 poles while a clean or noisy lower surface stays at 6–7). |
+| `AUTO_FIT_MIN_SPACING_FRACTION` | `0.4` | Minimum spacing between adjacent control-point $x$ positions as a fraction of uniform chordwise spacing (`0.05` = loose clustering; `0.35`–`0.50` = well-spread poles). |
 | `AUTO_FIT_NOISE_MAX_MULTIPLIER` | `3.5` | Multiplier applied to the auto-estimated per-surface coordinate noise $\sigma$ (ppm) to relax `AUTO_FIT_TARGET_MAX_PPM` on noisy or low-precision `.dat` files (`eff_max = max(target_max_ppm, multiplier * sigma_ppm)`). |
 | `AUTO_FIT_NOISE_RMS_MULTIPLIER` | `1.25` | Multiplier applied to $\sigma$ (ppm) to relax `AUTO_FIT_TARGET_RMS_PPM` (`eff_rms = max(target_rms_ppm, multiplier * sigma_ppm)`). |
 | `AUTO_FIT_MIN_RELATIVE_IMPROVEMENT` | `0.12` | Minimum relative error reduction (`12%` in RMS, coherent max, or max error) required when adding a pole before stopping at the input noise floor. |
