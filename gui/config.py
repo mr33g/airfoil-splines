@@ -1,5 +1,6 @@
 """Desktop preferences; numerical policy lives in airfoil-splines-core."""
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -24,21 +25,6 @@ AUTO_FIT_TARGET_MAX_PPM: float = core_config.AUTO_FIT_TARGET_MAX_PPM
 AUTO_FIT_TARGET_RMS_PPM: float = core_config.AUTO_FIT_TARGET_RMS_PPM
 AUTO_FIT_MAX_POLES: int = core_config.AUTO_FIT_MAX_POLES
 AUTO_FIT_ALLOW_ASYMMETRIC: bool = core_config.AUTO_FIT_ALLOW_ASYMMETRIC
-AUTO_FIT_MIN_SPACING_FRACTION: float = core_config.AUTO_FIT_MIN_SPACING_FRACTION
-AUTO_FIT_NOISE_MAX_MULTIPLIER: float = core_config.AUTO_FIT_NOISE_MAX_MULTIPLIER
-AUTO_FIT_NOISE_RMS_MULTIPLIER: float = core_config.AUTO_FIT_NOISE_RMS_MULTIPLIER
-AUTO_FIT_MIN_RELATIVE_IMPROVEMENT: float = core_config.AUTO_FIT_MIN_RELATIVE_IMPROVEMENT
-AUTO_FIT_AFT_TURN_PROMINENCE: float = core_config.AUTO_FIT_AFT_TURN_PROMINENCE
-AUTO_FIT_MAX_TV_JUMP_RATIO: float = core_config.AUTO_FIT_MAX_TV_JUMP_RATIO
-AUTO_FIT_MAX_TV_JUMP_WITH_TURNS_RATIO: float = core_config.AUTO_FIT_MAX_TV_JUMP_WITH_TURNS_RATIO
-AUTO_FIT_MAX_EXTRA_TURNS_TV_RATIO: float = core_config.AUTO_FIT_MAX_EXTRA_TURNS_TV_RATIO
-AUTO_FIT_GUARD_MIN_RMS_DROP: float = core_config.AUTO_FIT_GUARD_MIN_RMS_DROP
-AUTO_FIT_MAX_TE_CURVATURE_JUMP: float = core_config.AUTO_FIT_MAX_TE_CURVATURE_JUMP
-AUTO_FIT_GUARD_MAX_REF_MULTIPLIER: float = core_config.AUTO_FIT_GUARD_MAX_REF_MULTIPLIER
-AUTO_FIT_FWD_X_MIN: float = core_config.AUTO_FIT_FWD_X_MIN
-AUTO_FIT_FWD_X_MAX: float = core_config.AUTO_FIT_FWD_X_MAX
-AUTO_FIT_MAX_FWD_ASINH_EXCESS_TV: float = core_config.AUTO_FIT_MAX_FWD_ASINH_EXCESS_TV
-AUTO_FIT_FWD_ASINH_MIN_JUMP: float = core_config.AUTO_FIT_FWD_ASINH_MIN_JUMP
 
 USER_CONFIG_FILENAME = "airfoil_splines.config.json"
 
@@ -72,45 +58,77 @@ def _coerce_override_value(default_value: object, override_value: object) -> obj
         if isinstance(override_value, bool):
             return None
         if isinstance(override_value, (int, float)):
-            return float(override_value)
+            val = float(override_value)
+            return val if math.isfinite(val) else None
         return None
     return None
+
+
+def _validate_override_value(name: str, value: object) -> str | None:
+    if name == "AUTO_FIT_DEGREE" and not (3 <= int(value) <= 9):
+        return "must be an integer between 3 and 9"
+    if name == "AUTO_FIT_CONTINUITY" and int(value) not in (2, 3):
+        return "must be 2 (G2) or 3 (G3)"
+    if name in ("AUTO_FIT_TARGET_MAX_PPM", "AUTO_FIT_TARGET_RMS_PPM") and not (
+        math.isfinite(float(value)) and float(value) > 0.0
+    ):
+        return "must be finite and positive"
+    if name == "AUTO_FIT_MAX_POLES" and not (4 <= int(value) <= 30):
+        return "must be an integer between 4 and 30"
+    return None
+
+
+def _apply_overrides_from_path(cfg_path: Path, target: dict[str, object]) -> None:
+    try:
+        with cfg_path.open("r", encoding="utf-8-sig") as handle:
+            payload = json.load(handle)
+    except Exception as exc:
+        print(f"[config] Failed to read '{cfg_path}': {exc}")
+        return
+
+    if not isinstance(payload, dict):
+        print(f"[config] Ignoring '{cfg_path}': top-level JSON object expected.")
+        return
+
+    for name, value in payload.items():
+        if not isinstance(name, str) or not name.isupper():
+            continue
+        if name not in target:
+            print(f"[config] Ignoring unknown key '{name}' in '{cfg_path}'.")
+            continue
+
+        current_value = target[name]
+        new_value = _coerce_override_value(current_value, value)
+        if new_value is None:
+            print(
+                f"[config] Ignoring invalid value for '{name}' in '{cfg_path}'. "
+                f"Expected finite {type(current_value).__name__}."
+            )
+            continue
+
+        reason = _validate_override_value(name, new_value)
+        if reason is not None:
+            print(f"[config] Ignoring invalid value for '{name}' in '{cfg_path}': {reason}.")
+            continue
+
+        target[name] = new_value
+
+    if "AUTO_FIT_MAX_POLES" in target and "AUTO_FIT_DEGREE" in target:
+        min_poles = int(target["AUTO_FIT_DEGREE"]) + 1
+        if int(target["AUTO_FIT_MAX_POLES"]) < min_poles:
+            adjusted = max(core_config.AUTO_FIT_MAX_POLES, min_poles)
+            print(
+                f"[config] Adjusting 'AUTO_FIT_MAX_POLES' ({target['AUTO_FIT_MAX_POLES']}) "
+                f"to {adjusted} (>= AUTO_FIT_DEGREE + 1)."
+            )
+            target["AUTO_FIT_MAX_POLES"] = adjusted
 
 
 def _apply_user_overrides() -> None:
     for cfg_path in _candidate_user_config_paths():
         if not cfg_path.is_file():
             continue
-
-        try:
-            with cfg_path.open("r", encoding="utf-8-sig") as handle:
-                payload = json.load(handle)
-        except Exception as exc:
-            print(f"[config] Failed to read '{cfg_path}': {exc}")
-            return
-
-        if not isinstance(payload, dict):
-            print(f"[config] Ignoring '{cfg_path}': top-level JSON object expected.")
-            return
-
-        for name, value in payload.items():
-            if not isinstance(name, str) or not name.isupper():
-                continue
-            if name not in globals():
-                print(f"[config] Ignoring unknown key '{name}' in '{cfg_path}'.")
-                continue
-
-            current_value = globals()[name]
-            new_value = _coerce_override_value(current_value, value)
-            if new_value is None:
-                print(
-                    f"[config] Ignoring invalid value for '{name}' in '{cfg_path}'. "
-                    f"Expected type like {type(current_value).__name__}."
-                )
-                continue
-
-            globals()[name] = new_value
-
+        _apply_overrides_from_path(cfg_path, globals())
         return
 
 

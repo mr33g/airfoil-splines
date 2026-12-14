@@ -26,21 +26,6 @@ def default_auto_fit_config() -> AutoFitConfig:
         target_rms_ppm=gui_config.AUTO_FIT_TARGET_RMS_PPM,
         max_poles=gui_config.AUTO_FIT_MAX_POLES,
         allow_asymmetric=gui_config.AUTO_FIT_ALLOW_ASYMMETRIC,
-        noise_max_multiplier=gui_config.AUTO_FIT_NOISE_MAX_MULTIPLIER,
-        noise_rms_multiplier=gui_config.AUTO_FIT_NOISE_RMS_MULTIPLIER,
-        min_relative_improvement=gui_config.AUTO_FIT_MIN_RELATIVE_IMPROVEMENT,
-        aft_turn_prominence=gui_config.AUTO_FIT_AFT_TURN_PROMINENCE,
-        max_tv_jump_ratio=gui_config.AUTO_FIT_MAX_TV_JUMP_RATIO,
-        max_tv_jump_with_turns_ratio=gui_config.AUTO_FIT_MAX_TV_JUMP_WITH_TURNS_RATIO,
-        max_extra_turns_tv_ratio=gui_config.AUTO_FIT_MAX_EXTRA_TURNS_TV_RATIO,
-        guard_min_rms_drop=gui_config.AUTO_FIT_GUARD_MIN_RMS_DROP,
-        max_te_curvature_jump=gui_config.AUTO_FIT_MAX_TE_CURVATURE_JUMP,
-        guard_max_ref_multiplier=gui_config.AUTO_FIT_GUARD_MAX_REF_MULTIPLIER,
-        fwd_x_min=gui_config.AUTO_FIT_FWD_X_MIN,
-        fwd_x_max=gui_config.AUTO_FIT_FWD_X_MAX,
-        max_fwd_asinh_excess_tv=gui_config.AUTO_FIT_MAX_FWD_ASINH_EXCESS_TV,
-        fwd_asinh_min_jump=gui_config.AUTO_FIT_FWD_ASINH_MIN_JUMP,
-        min_spacing_fraction=gui_config.AUTO_FIT_MIN_SPACING_FRACTION,
     )
 
 
