@@ -18,6 +18,7 @@ from gui import config
 from utils.dxf_exporter import export_bspline_to_dxf
 from airfoil_splines_core import (
     AirfoilProcessor,
+    convert_for_pso,
     convert_to_fixed_x,
     export_bspline_to_bsp,
     load_bspline_from_bsp,
@@ -73,25 +74,44 @@ class FileController:
         title: str,
         default_filename: str,
         name_filter: str,
-    ) -> tuple[str, bool]:
+        *,
+        allow_pso: bool = False,
+    ) -> tuple[str, str]:
         """Return a save path and the representation requested for this export."""
         dialog = SplineExportDialog(
             self.window,
             title,
             default_filename,
             name_filter,
+            allow_pso=allow_pso,
         )
         if dialog.exec() != QDialog.DialogCode.Accepted:
-            return "", False
+            return "", "standard"
         selected = dialog.selectedFiles()
         if not selected:
-            return "", False
-        return selected[0], dialog.export_loft_compatible
+            return "", "standard"
+        return selected[0], dialog.export_mode
 
-    def _export_model(self, bspline_proc, loft_compatible: bool):
-        """Derive the optional fixed-x representation without changing the fit."""
-        if not loft_compatible:
+    def _export_model(self, bspline_proc, export_mode: str | bool):
+        """Derive the optional loft or PSO representation without changing the fit."""
+        mode = ("loft" if export_mode else "standard") if isinstance(export_mode, bool) else str(export_mode)
+        if mode == "standard":
             return bspline_proc
+        if mode == "pso":
+            conversion = convert_for_pso(
+                bspline_proc.upper_curve,
+                bspline_proc.lower_curve,
+            )
+            self.processor.log_message.emit(
+                f"PSO-ready export (Boehm): degree {conversion.degree}, "
+                f"poles {conversion.source_poles[0]}/{conversion.source_poles[1]} -> "
+                f"{conversion.poles[0]}/{conversion.poles[1]} "
+                f"(max span {conversion.max_pole_spans[0]:.3f}/{conversion.max_pole_spans[1]:.3f}, "
+                f"max drift {conversion.max_error_over_chord * 1e6:.3e} ppm)."
+            )
+            return conversion
+        if mode != "loft":
+            raise ValueError(f"Unsupported spline export mode: {mode}")
         conversion = convert_to_fixed_x(
             bspline_proc.upper_curve,
             bspline_proc.lower_curve,
@@ -237,17 +257,18 @@ class FileController:
                 return
 
         default_filename = self._get_default_dxf_filename()
-        file_path, loft_compatible = self._choose_spline_export(
+        file_path, export_mode = self._choose_spline_export(
             "Save B-spline DXF File",
             default_filename,
             "DXF Files (*.dxf)",
+            allow_pso=False,
         )
         if not file_path:
             self.processor.log_message.emit("B-spline DXF export cancelled by user.")
             return
 
         try:
-            export_model = self._export_model(bspline_proc, loft_compatible)
+            export_model = self._export_model(bspline_proc, export_mode)
         except Exception as exc:
             self.processor.log_message.emit(
                 f"Could not create loft-compatible DXF representation: {exc}"
@@ -385,20 +406,21 @@ class FileController:
         airfoil_name = getattr(self.processor, "airfoil_name", "airfoil") or "airfoil"
         default_filename = self._get_default_bsp_filename(airfoil_name)
 
-        file_path, loft_compatible = self._choose_spline_export(
+        file_path, export_mode = self._choose_spline_export(
             "Save B-spline .bsp File",
             default_filename,
             "BSP Files (*.bsp);;All Files (*)",
+            allow_pso=True,
         )
         if not file_path:
             self.processor.log_message.emit(".bsp export cancelled by user.")
             return
 
         try:
-            export_model = self._export_model(bspline_proc, loft_compatible)
+            export_model = self._export_model(bspline_proc, export_mode)
         except Exception as exc:
             self.processor.log_message.emit(
-                f"Could not create loft-compatible BSP representation: {exc}"
+                f"Could not create derived BSP representation: {exc}"
             )
             return
 

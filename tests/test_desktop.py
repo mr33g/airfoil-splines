@@ -9,8 +9,10 @@ from unittest.mock import patch
 import numpy as np
 from PySide6.QtWidgets import QApplication
 
+from airfoil_splines_core import load_bspline_from_bsp
 from gui.controllers import MainController
 from gui.main_window import MainWindow
+from gui.widgets.spline_export_dialog import SplineExportDialog
 
 
 def _sample_dat_text():
@@ -132,19 +134,49 @@ class DesktopTests(unittest.TestCase):
         self.assertFalse(panel.apply_button.isEnabled())
         self.assertIn("balance +60%", self.window.status_log._text_edit.toPlainText())
 
-    def test_bsp_export_and_loft_compatible_export(self):
+    def test_bsp_export_modes_standard_loft_and_pso(self):
         self.load_dat()
         self.wait()
         with tempfile.TemporaryDirectory() as tmp:
             bsp_path = Path(tmp) / "out.bsp"
-            with patch.object(self.controller.file_controller, "_choose_spline_export", return_value=(str(bsp_path), False)):
+            with patch.object(self.controller.file_controller, "_choose_spline_export", return_value=(str(bsp_path), "standard")):
                 self.controller.file_controller.export_bsp_file()
             self.assertTrue(bsp_path.is_file())
 
             loft_path = Path(tmp) / "loft.bsp"
-            with patch.object(self.controller.file_controller, "_choose_spline_export", return_value=(str(loft_path), True)):
+            with patch.object(self.controller.file_controller, "_choose_spline_export", return_value=(str(loft_path), "loft")):
                 self.controller.file_controller.export_bsp_file()
             self.assertTrue(loft_path.is_file())
+
+            pso_path = Path(tmp) / "pso.bsp"
+            with patch.object(self.controller.file_controller, "_choose_spline_export", return_value=(str(pso_path), "pso")):
+                self.controller.file_controller.export_bsp_file()
+            self.assertTrue(pso_path.is_file())
+            loaded_pso = load_bspline_from_bsp(str(pso_path))
+            self.assertGreaterEqual(len(loaded_pso.upper_control_points), 8)
+            self.assertGreaterEqual(len(loaded_pso.lower_control_points), 8)
+            self.assertLessEqual(float(np.max(np.diff(loaded_pso.upper_control_points[1:, 0]))), 0.34 + 1e-12)
+            self.assertLessEqual(float(np.max(np.diff(loaded_pso.lower_control_points[1:, 0]))), 0.34 + 1e-12)
+            self.assertIn("PSO-ready export (Boehm)", self.window.status_log._text_edit.toPlainText())
+
+    def test_export_dialog_modes_are_mutually_exclusive_and_no_settings_pso_checkbox(self):
+        self.assertFalse(hasattr(self.window.airfoil_settings_panel, "pso_checkbox"))
+
+        dialog = SplineExportDialog(
+            self.window, "Save BSP", "test.bsp", "BSP Files (*.bsp)", allow_pso=True
+        )
+        self.assertEqual(dialog.export_mode, "standard")
+        assert dialog.pso_compatible_checkbox is not None
+        dialog.pso_compatible_checkbox.setChecked(True)
+        self.assertEqual(dialog.export_mode, "pso")
+        self.assertFalse(dialog.loft_compatible_checkbox.isChecked())
+
+        dialog.loft_compatible_checkbox.setChecked(True)
+        self.assertEqual(dialog.export_mode, "loft")
+        self.assertFalse(dialog.pso_compatible_checkbox.isChecked())
+
+        dialog.loft_compatible_checkbox.setChecked(False)
+        self.assertEqual(dialog.export_mode, "standard")
 
 
 if __name__ == "__main__":
